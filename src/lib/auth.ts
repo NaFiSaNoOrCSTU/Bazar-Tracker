@@ -4,19 +4,12 @@ import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { admin } from "better-auth/plugins/admin";
 import { jwt } from "better-auth/plugins/jwt";
 
-function createAuth() {
-  const mongoUrl = process.env.MONGODB_URL;
-  if (!mongoUrl) {
-    throw new Error("MONGODB_URL is not configured in environment");
-  }
+const globalForMongo = globalThis as typeof globalThis & {
+  __btMongoClientPromise?: Promise<MongoClient>;
+  __btAuth?: AuthInstance;
+};
 
-  const globalForMongo = globalThis as typeof globalThis & {
-    __btMongoClient?: MongoClient;
-  };
-
-  const client = globalForMongo.__btMongoClient ?? new MongoClient(mongoUrl);
-  globalForMongo.__btMongoClient = client;
-
+function buildAuth(client: MongoClient) {
   const db = client.db(process.env.DB_NAME || "bazar-tracker");
 
   const googleClientId = process.env.GOOGLE_CLIENT_ID;
@@ -57,15 +50,49 @@ function createAuth() {
   });
 }
 
-type AuthInstance = ReturnType<typeof createAuth>;
+type AuthInstance = ReturnType<typeof buildAuth>;
 
-const globalForAuth = globalThis as typeof globalThis & {
-  __btAuth?: AuthInstance;
-};
+export function resetAuthCache() {
+  const existingPromise = globalForMongo.__btMongoClientPromise;
+  globalForMongo.__btMongoClientPromise = undefined;
+  globalForMongo.__btAuth = undefined;
 
-export function getAuth(): AuthInstance {
-  if (!globalForAuth.__btAuth) {
-    globalForAuth.__btAuth = createAuth();
+  if (existingPromise) {
+    existingPromise.then((client) => client.close().catch(() => {})).catch(() => {});
   }
-  return globalForAuth.__btAuth;
+}
+
+async function getConnectedClient(): Promise<MongoClient> {
+  const mongoUrl = process.env.MONGODB_URL;
+  if (!mongoUrl) {
+    throw new Error("MONGODB_URL is not configured in environment");
+  }
+
+  if (!globalForMongo.__btMongoClientPromise) {
+    const client = new MongoClient(mongoUrl, {
+      serverSelectionTimeoutMS: 10000,
+      connectTimeoutMS: 10000,
+      maxPoolSize: 5,
+      minPoolSize: 0,
+    });
+
+    globalForMongo.__btMongoClientPromise = client.connect().catch((err) => {
+      globalForMongo.__btMongoClientPromise = undefined;
+      globalForMongo.__btAuth = undefined;
+      client.close().catch(() => {});
+      throw err;
+    });
+  }
+
+  return globalForMongo.__btMongoClientPromise;
+}
+
+export async function getAuth(): Promise<AuthInstance> {
+  const client = await getConnectedClient();
+
+  if (!globalForMongo.__btAuth) {
+    globalForMongo.__btAuth = buildAuth(client);
+  }
+
+  return globalForMongo.__btAuth;
 }

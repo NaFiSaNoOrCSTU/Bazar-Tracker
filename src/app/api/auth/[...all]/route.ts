@@ -1,43 +1,39 @@
-import { getAuth } from "@/lib/auth";
+import { getAuth, resetAuthCache } from "@/lib/auth";
 import { toNextJsHandler } from "better-auth/next-js";
 
-let cachedHandler: ReturnType<typeof toNextJsHandler> | null = null;
-
-function getHandler() {
-  if (!cachedHandler) {
-    cachedHandler = toNextJsHandler(getAuth());
+function isTopologyClosedError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const err = error as { name?: string; message?: string; cause?: unknown };
+  if (
+    err.name === "MongoTopologyClosedError" ||
+    (typeof err.message === "string" &&
+      err.message.includes("Topology is closed"))
+  ) {
+    return true;
   }
-  return cachedHandler;
+  return isTopologyClosedError(err.cause);
 }
 
-export const POST = async (req: Request) => {
+async function handleAuthRequest(method: "GET" | "POST", req: Request) {
   try {
-    return await getHandler().POST(req);
+    const handler = toNextJsHandler(await getAuth());
+    return await handler[method](req);
   } catch (error) {
-    if (process.env.NODE_ENV !== "production") {
-      console.error("Auth POST error:", error);
-    } else {
-      console.error(
-        "Auth POST error:",
-        error instanceof Error ? error.message : "Unknown error"
-      );
+    if (isTopologyClosedError(error)) {
+      resetAuthCache();
     }
-    throw error;
-  }
-};
 
-export const GET = async (req: Request) => {
-  try {
-    return await getHandler().GET(req);
-  } catch (error) {
     if (process.env.NODE_ENV !== "production") {
-      console.error("Auth GET error:", error);
+      console.error(`Auth ${method} error:`, error);
     } else {
       console.error(
-        "Auth GET error:",
+        `Auth ${method} error:`,
         error instanceof Error ? error.message : "Unknown error"
       );
     }
     throw error;
   }
-};
+}
+
+export const POST = (req: Request) => handleAuthRequest("POST", req);
+export const GET = (req: Request) => handleAuthRequest("GET", req);

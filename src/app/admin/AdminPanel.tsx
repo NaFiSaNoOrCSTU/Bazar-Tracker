@@ -686,7 +686,7 @@ const AdminPanel = () => {
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="পণ্যের নাম বা slug লিখে খুঁজুন..."
-                className="w-full rounded-xl border border-[#d6e2d8] bg-white px-3.5 py-2 text-sm text-[#1D271F] outline-none focus:border-[#058241] sm:max-w-xs"
+                className="w-full rounded-xl border border-[#d6e2d8] bg-white px-3.5 py-2 text-sm text-[#1D271F] placeholder:text-gray-400 outline-none focus:border-[#058241] sm:max-w-xs"
               />
 
               <select
@@ -855,7 +855,7 @@ const AdminPanel = () => {
                       setForm((prev) => ({ ...prev, nameBn: e.target.value }))
                     }
                     placeholder="যেমন: মিনিকেট চাল"
-                    className="w-full rounded-xl border border-[#d6e2d8] bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#058241]"
+                    className="w-full rounded-xl border border-[#d6e2d8] bg-white px-3.5 py-2.5 text-sm text-[#1D271F] placeholder:text-gray-400 outline-none focus:border-[#058241]"
                   />
                 </div>
 
@@ -871,7 +871,7 @@ const AdminPanel = () => {
                       setForm((prev) => ({ ...prev, slug: e.target.value }))
                     }
                     placeholder="যেমন: miniket-chal"
-                    className="w-full rounded-xl border border-[#d6e2d8] bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#058241]"
+                    className="w-full rounded-xl border border-[#d6e2d8] bg-white px-3.5 py-2.5 text-sm text-[#1D271F] placeholder:text-gray-400 outline-none focus:border-[#058241]"
                   />
                 </div>
 
@@ -882,7 +882,7 @@ const AdminPanel = () => {
                   <select
                     value={form.category}
                     onChange={(e) => handleCategoryChange(e.target.value)}
-                    className="w-full rounded-xl border border-[#d6e2d8] bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#058241]"
+                    className="w-full rounded-xl border border-[#d6e2d8] bg-white px-3.5 py-2.5 text-sm text-[#1D271F] placeholder:text-gray-400 outline-none focus:border-[#058241]"
                   >
                     {CATEGORIES.map((cat) => (
                       <option key={cat.slug} value={cat.slug}>
@@ -902,7 +902,7 @@ const AdminPanel = () => {
                       onChange={(e) =>
                         setForm((prev) => ({ ...prev, unit: e.target.value }))
                       }
-                      className="w-full rounded-xl border border-[#d6e2d8] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#058241]"
+                      className="w-full rounded-xl border border-[#d6e2d8] bg-white px-3 py-2.5 text-sm text-[#1D271F] placeholder:text-gray-400 outline-none focus:border-[#058241]"
                     >
                       {UNITS.map((u) => (
                         <option key={u.value} value={u.value}>
@@ -923,7 +923,7 @@ const AdminPanel = () => {
                         setForm((prev) => ({ ...prev, image: e.target.value }))
                       }
                       placeholder="🍚 বা image URL"
-                      className="w-full rounded-xl border border-[#d6e2d8] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#058241]"
+                      className="w-full rounded-xl border border-[#d6e2d8] bg-white px-3 py-2.5 text-sm text-[#1D271F] placeholder:text-gray-400 outline-none focus:border-[#058241]"
                     />
                   </div>
                 </div>
@@ -971,7 +971,7 @@ const AdminPanel = () => {
                         setForm((prev) => ({ ...prev, today: e.target.value }))
                       }
                       placeholder="78"
-                      className="w-full rounded-xl border border-[#d6e2d8] bg-white px-3 py-2 text-sm outline-none focus:border-[#058241]"
+                      className="w-full rounded-xl border border-[#d6e2d8] bg-white px-3 py-2 text-sm text-[#1D271F] placeholder:text-gray-400 outline-none focus:border-[#058241]"
                     />
                   </div>
 
@@ -992,7 +992,7 @@ const AdminPanel = () => {
                         }))
                       }
                       placeholder="75"
-                      className="w-full rounded-xl border border-[#d6e2d8] bg-white px-3 py-2 text-sm outline-none focus:border-[#058241]"
+                      className="w-full rounded-xl border border-[#d6e2d8] bg-white px-3 py-2 text-sm text-[#1D271F] placeholder:text-gray-400 outline-none focus:border-[#058241]"
                     />
                   </div>
 
@@ -1012,7 +1012,7 @@ const AdminPanel = () => {
                         }))
                       }
                       placeholder="74"
-                      className="w-full rounded-xl border border-[#d6e2d8] bg-white px-3 py-2 text-sm outline-none focus:border-[#058241]"
+                      className="w-full rounded-xl border border-[#d6e2d8] bg-white px-3 py-2 text-sm text-[#1D271F] placeholder:text-gray-400 outline-none focus:border-[#058241]"
                     />
                   </div>
 
@@ -1032,7 +1032,7 @@ const AdminPanel = () => {
                         }))
                       }
                       placeholder="72"
-                      className="w-full rounded-xl border border-[#d6e2d8] bg-white px-3 py-2 text-sm outline-none focus:border-[#058241]"
+                      className="w-full rounded-xl border border-[#d6e2d8] bg-white px-3 py-2 text-sm text-[#1D271F] placeholder:text-gray-400 outline-none focus:border-[#058241]"
                     />
                   </div>
                 </div>
@@ -1065,14 +1065,14 @@ const AdminPanel = () => {
                         updateMarketRow(idx, "market", e.target.value)
                       }
                       placeholder="বাজারের নাম (যেমন: কারওয়ান বাজার)"
-                      className="rounded-lg border border-[#d6e2d8] px-3 py-2 text-xs outline-none focus:border-[#058241] sm:col-span-4"
+                      className="rounded-lg border border-[#d6e2d8] bg-white px-3 py-2 text-xs text-[#1D271F] placeholder:text-gray-400 outline-none focus:border-[#058241] sm:col-span-4"
                     />
                     <select
                       value={row.division}
                       onChange={(e) =>
                         updateMarketRow(idx, "division", e.target.value)
                       }
-                      className="rounded-lg border border-[#d6e2d8] bg-white px-3 py-2 text-xs outline-none focus:border-[#058241] sm:col-span-3"
+                      className="rounded-lg border border-[#d6e2d8] bg-white px-3 py-2 text-xs text-[#1D271F] outline-none focus:border-[#058241] sm:col-span-3"
                     >
                       {DIVISIONS.map((div) => (
                         <option key={div} value={div}>
@@ -1089,7 +1089,7 @@ const AdminPanel = () => {
                         updateMarketRow(idx, "min", e.target.value)
                       }
                       placeholder="সর্বনিম্ন"
-                      className="rounded-lg border border-[#d6e2d8] px-3 py-2 text-xs outline-none focus:border-[#058241] sm:col-span-2"
+                      className="rounded-lg border border-[#d6e2d8] bg-white px-3 py-2 text-xs text-[#1D271F] placeholder:text-gray-400 outline-none focus:border-[#058241] sm:col-span-2"
                     />
                     <input
                       type="number"
@@ -1100,7 +1100,7 @@ const AdminPanel = () => {
                         updateMarketRow(idx, "max", e.target.value)
                       }
                       placeholder="সর্বোচ্চ"
-                      className="rounded-lg border border-[#d6e2d8] px-3 py-2 text-xs outline-none focus:border-[#058241] sm:col-span-2"
+                      className="rounded-lg border border-[#d6e2d8] bg-white px-3 py-2 text-xs text-[#1D271F] placeholder:text-gray-400 outline-none focus:border-[#058241] sm:col-span-2"
                     />
                     <button
                       type="button"
@@ -1179,7 +1179,7 @@ const AdminPanel = () => {
               value={jsonText}
               onChange={(e) => setJsonText(e.target.value)}
               placeholder='[{"slug": "miniket-chal", "nameBn": "মিনিকেট চাল", "category": "chal", "unit": "kg", "today": 78, "yesterday": 75, "markets": []}]'
-              className="w-full rounded-xl border border-[#d6e2d8] bg-white p-3.5 font-mono text-xs text-[#1D271F] outline-none focus:border-[#058241]"
+              className="w-full rounded-xl border border-[#d6e2d8] bg-white p-3.5 font-mono text-xs text-[#1D271F] placeholder:text-gray-400 outline-none focus:border-[#058241]"
             />
 
             <div className="mt-3 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">

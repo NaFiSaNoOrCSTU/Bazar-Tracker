@@ -76,7 +76,6 @@ export const ProductProvider = ({ children }: { children: ReactNode }) => {
 
       setProducts(validProducts);
     } catch {
-      setProducts([]);
       setError("পণ্যের তথ্য লোড করা যায়নি।");
     } finally {
       setLoading(false);

@@ -3,20 +3,13 @@
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { formatBanglaDate } from "@/lib/utils";
 
 const Hero = () => {
   const [currentDate, setCurrentDate] = useState("");
 
   useEffect(() => {
-    const banglaDate = new Intl.DateTimeFormat("bn-BD", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-      timeZone: "Asia/Dhaka",
-    }).format(new Date());
-
-    setCurrentDate(banglaDate);
+    setCurrentDate(formatBanglaDate());
   }, []);
 
   return (
@@ -29,7 +22,7 @@ const Hero = () => {
             </span>
           </div>
 
-          <h2 className="mt-2 text-5xl font-bold leading-tight tracking-tight text-[#1D271F] sm:text-3xl">
+          <h2 className="mt-2 text-2xl font-bold leading-tight tracking-tight text-[#1D271F] sm:text-4xl">
             আজকের বাজারের দাম এক নজরে
           </h2>
 

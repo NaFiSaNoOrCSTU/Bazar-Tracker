@@ -6,6 +6,9 @@ import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { API_BASE_URL } from "@/lib/api";
 import { useProducts } from "@/context/ProductContext";
+import ProductIcon from "@/components/ProductIcon";
+import { CATEGORIES, DIVISIONS, UNITS } from "@/lib/constants";
+import { bnNumber as formatBnNumber } from "@/lib/format";
 import toast from "react-hot-toast";
 
 type MarketRow = {
@@ -59,35 +62,6 @@ type ActiveTab = "list" | "form" | "import";
 
 const API_BASE = API_BASE_URL;
 
-const CATEGORIES = [
-  { slug: "chal", nameBn: "চাল", icon: "🍚" },
-  { slug: "dal", nameBn: "ডাল", icon: "🫘" },
-  { slug: "tel", nameBn: "তেল", icon: "🛢️" },
-  { slug: "sobji", nameBn: "সবজি", icon: "🥬" },
-  { slug: "mach", nameBn: "মাছ", icon: "🐟" },
-  { slug: "mangsho", nameBn: "মাংস", icon: "🍗" },
-  { slug: "dim-dudh", nameBn: "ডিম-দুধ", icon: "🥛" },
-  { slug: "mosla", nameBn: "মসলা", icon: "🌶️" },
-];
-
-const UNITS = [
-  { value: "kg", label: "কেজি" },
-  { value: "liter", label: "লিটার" },
-  { value: "piece", label: "পিস" },
-  { value: "dozen", label: "ডজন" },
-];
-
-const DIVISIONS = [
-  "ঢাকা",
-  "চট্টগ্রাম",
-  "রাজশাহী",
-  "খুলনা",
-  "বরিশাল",
-  "সিলেট",
-  "রংপুর",
-  "ময়মনসিংহ",
-];
-
 const SAMPLE_JSON = JSON.stringify(
   [
     {
@@ -125,8 +99,7 @@ const createEmptyForm = (): FormState => ({
   markets: [{ market: "", division: "ঢাকা", min: "", max: "" }],
 });
 
-const bnNumber = (value: number) =>
-  new Intl.NumberFormat("bn-BD", { maximumFractionDigits: 2 }).format(value);
+const bnNumber = (value: number) => formatBnNumber(value, 2);
 
 const getUnitLabel = (unit: string) =>
   UNITS.find((u) => u.value === unit)?.label || unit;
@@ -420,9 +393,13 @@ const AdminPanel = () => {
 
     if (form.lastWeek.trim() !== "") {
       payload.lastWeek = Number(form.lastWeek);
+    } else if (editingSlug) {
+      payload.lastWeek = null;
     }
     if (form.lastMonth.trim() !== "") {
       payload.lastMonth = Number(form.lastMonth);
+    } else if (editingSlug) {
+      payload.lastMonth = null;
     }
 
     setSubmitting(true);
@@ -658,7 +635,7 @@ const AdminPanel = () => {
         {apiError && (
           <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
             <span className="font-semibold">সার্ভার সংযোগ সমস্যা:</span> {apiError} —{" "}
-            <code className="rounded bg-white px-1 py-0.5">BT-server</code> চালু এবং{" "}
+            <code className="rounded bg-white px-1 py-0.5">BTT-S</code> চালু এবং{" "}
             <code className="rounded bg-white px-1 py-0.5">MONGODB_URL</code> সেট করা আছে কি না চেক করুন।
           </div>
         )}
@@ -771,8 +748,13 @@ const AdminPanel = () => {
                         <tr key={product.slug} className="hover:bg-[#f4f9f5]">
                           <td className="py-3 pr-3">
                             <div className="flex items-center gap-2.5">
-                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#eef4ef] text-lg">
-                                {product.image || product.categoryIcon || "🛒"}
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#eef4ef] text-lg">
+                                <ProductIcon
+                                  image={product.image}
+                                  categoryIcon={product.categoryIcon}
+                                  size={24}
+                                  imgClassName="h-6 w-6 object-contain"
+                                />
                               </span>
                               <div>
                                 <p className="font-semibold text-[#1D271F]">

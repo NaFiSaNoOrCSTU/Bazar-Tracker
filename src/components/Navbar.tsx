@@ -7,17 +7,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { FaChevronDown } from "react-icons/fa6";
 import toast from "react-hot-toast";
-
-const categoryList = [
-  { label: "চাল", href: "/category/chal", icon: "🍚" },
-  { label: "ডাল", href: "/category/dal", icon: "🫘" },
-  { label: "তেল", href: "/category/tel", icon: "🛢️" },
-  { label: "সবজি", href: "/category/sobji", icon: "🥬" },
-  { label: "মাছ", href: "/category/mach", icon: "🐟" },
-  { label: "মাংস", href: "/category/mangsho", icon: "🍗" },
-  { label: "ডিম-দুধ", href: "/category/dim-dudh", icon: "🥛" },
-  { label: "মসলা", href: "/category/mosla", icon: "🌶️" },
-];
+import UserAvatar from "@/components/UserAvatar";
+import { CATEGORIES } from "@/lib/constants";
+import { formatBanglaDate } from "@/lib/utils";
 
 const NavbarContent = () => {
   const pathname = usePathname();
@@ -29,15 +21,7 @@ const NavbarContent = () => {
   const { data: session, isPending } = authClient.useSession();
 
   useEffect(() => {
-    const banglaDate = new Intl.DateTimeFormat("bn-BD", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-      timeZone: "Asia/Dhaka",
-    }).format(new Date());
-
-    setCurrentDate(banglaDate);
+    setCurrentDate(formatBanglaDate());
   }, []);
 
   useEffect(() => {
@@ -97,20 +81,12 @@ const NavbarContent = () => {
                 className="flex items-center gap-2 rounded-full p-1 transition hover:bg-gray-100 focus:outline-none"
               >
                 <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-gray-200 bg-gray-100 text-xs font-semibold text-white">
-                  {session.user.image ? (
-                    <img
-                      src={session.user.image}
-                      alt={session.user.name || "User"}
-                      className="h-full w-full object-cover"
-                      onError={(e) => {
-                        (e.currentTarget as HTMLElement).style.display = "none";
-                      }}
-                    />
-                  ) : (
-                    <span className="flex h-full w-full items-center justify-center bg-emerald-700">
-                      {session.user.name?.charAt(0).toUpperCase() || "U"}
-                    </span>
-                  )}
+                  <UserAvatar
+                    src={session.user.image}
+                    name={session.user.name}
+                    size={36}
+                    fallbackClassName="flex h-full w-full items-center justify-center bg-emerald-700"
+                  />
                 </div>
 
                 <span className="text-sm font-semibold text-[#1D271F]">
@@ -187,13 +163,14 @@ const NavbarContent = () => {
         className="border-t border-[#E1E8E1] bg-[#FAFCFA]"
       >
         <ul className="mx-auto flex max-w-6xl items-center gap-5 overflow-x-auto px-4 py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-6">
-          {categoryList.map((item) => {
-            const active = pathname === item.href;
+          {CATEGORIES.map((item) => {
+            const href = `/category/${item.slug}`;
+            const active = pathname === href;
 
             return (
-              <li key={item.href} className="shrink-0">
+              <li key={item.slug} className="shrink-0">
                 <Link
-                  href={item.href}
+                  href={href}
                   className={`flex items-center gap-1.5 text-xs transition sm:text-sm ${
                     active
                       ? "font-bold text-green-700"
@@ -201,7 +178,7 @@ const NavbarContent = () => {
                   }`}
                 >
                   <span className="text-base leading-none">{item.icon}</span>
-                  <span>{item.label}</span>
+                  <span>{item.nameBn}</span>
                 </Link>
               </li>
             );

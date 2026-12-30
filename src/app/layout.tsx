@@ -5,7 +5,7 @@ import Navbar from "@/components/Navbar";
 import PriceTicker from "@/components/PriceTicker";
 import Footer from "@/components/Footer";
 import { ProductProvider } from "@/context/ProductContext";
-import AuthToast from "@/components/AuthToast"; // Import korun
+import AuthToast from "@/components/AuthToast";
 
 const hindSiliguri = Hind_Siliguri({
   subsets: ["latin", "bengali"],
@@ -28,11 +28,10 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <ProductProvider>
-          {/* Shob kichur upore floating notification toiri hobe */}
           <AuthToast />
           <Navbar />
           <PriceTicker />
-          <main>{children}</main>
+          <main className="flex-1">{children}</main>
           <Footer />
         </ProductProvider>
       </body>

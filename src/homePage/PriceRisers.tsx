@@ -3,24 +3,8 @@
 import React from "react";
 import Link from "next/link";
 import { useProducts } from "@/context/ProductContext";
-
-const bnNumber = (value: number) => {
-  return new Intl.NumberFormat("bn-BD", {
-    maximumFractionDigits: 1,
-  }).format(value);
-};
-
-const getUnit = (unit: string) => {
-  const units: Record<string, string> = {
-    kg: "কেজি",
-    liter: "লিটার",
-    piece: "পিস",
-    pcs: "পিস",
-    dozen: "ডজন",
-  };
-
-  return units[unit?.toLowerCase()] ?? unit ?? "কেজি";
-};
+import ProductIcon from "@/components/ProductIcon";
+import { bnNumber, getUnit } from "@/lib/format";
 
 const PriceRisers = () => {
   const { products, loading, error } = useProducts();
@@ -36,7 +20,7 @@ const PriceRisers = () => {
 
   return (
     <section className="bg-[#f0f5f0] px-4 py-5 sm:px-5">
-      <div className="mx-auto max-w-6xl h-138px">
+      <div className="mx-auto max-w-6xl">
         <h2 className="mb-3 flex items-center gap-2 text-xl font-bold text-[#1D271F]">
           <span
             className="text-base leading-none text-[#D03739]"
@@ -69,10 +53,13 @@ const PriceRisers = () => {
                 className="block rounded-[16px] border border-[#E1E8E1] bg-[#FAFCFA] p-3 transition-shadow hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700 sm:p-3"
               >
                 <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#F0F5F0] text-xl">
-                    <span aria-hidden="true">
-                      {product.image || product.categoryIcon || "🛒"}
-                    </span>
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-[#F0F5F0] text-xl">
+                    <ProductIcon
+                      image={product.image}
+                      categoryIcon={product.categoryIcon}
+                      size={24}
+                      imgClassName="h-6 w-6 object-contain"
+                    />
                   </div>
 
                   <div className="min-w-0">

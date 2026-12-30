@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Hero from "@/homePage/Hero";
 import PriceRisers from "@/homePage/PriceRisers";
 import PriceFallers from "@/homePage/PriceFallers";

@@ -7,7 +7,7 @@ BazarTracker serves as an interactive price-tracking dashboard for everyday groc
 - Next.js 16
 - TypeScript
 - Tailwind CSS
-- BetterAuth (Email/Password, Google, GitHub)
+- BetterAuth (Email/Password, Google)
 - MongoDB
 - Context API
 - react-hot-toast
@@ -16,7 +16,7 @@ BazarTracker serves as an interactive price-tracking dashboard for everyday groc
 
 Multi-Provider Authentication (BetterAuth):
 
-Supports traditional credentials authentication (Email & Password) alongside seamless social logins via Google and GitHub OAuth.
+Supports traditional credentials authentication (Email & Password) alongside seamless social login via Google OAuth.
 
 Real-Time Toast Notifications:
 

@@ -2,16 +2,24 @@
 
 import { useEffect } from "react";
 import { Toaster, toast } from "react-hot-toast";
+import { authClient } from "@/lib/auth-client";
 
 const AuthToast = () => {
+  const { data: session, isPending } = authClient.useSession();
+
   useEffect(() => {
-    // Google ba GitHub theke page reload hoye ashle floating toast show korbe
-    const pendingToast = localStorage.getItem("auth_toast_message");
-    if (pendingToast) {
+    if (isPending) return;
+
+    const pendingToast = sessionStorage.getItem("auth_toast_message");
+    if (!pendingToast) return;
+
+    sessionStorage.removeItem("auth_toast_message");
+
+    // Only show the OAuth success toast if a session is actually active
+    if (session?.user) {
       toast.success(pendingToast);
-      localStorage.removeItem("auth_toast_message");
     }
-  }, []);
+  }, [isPending, session]);
 
   return (
     <Toaster
@@ -20,7 +28,7 @@ const AuthToast = () => {
       containerStyle={{
         top: 20,
         right: 20,
-        zIndex: 999999, // Screen er shob kichur upore bheshe thakbe
+        zIndex: 999999,
       }}
       toastOptions={{
         duration: 3500,

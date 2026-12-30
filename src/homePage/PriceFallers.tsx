@@ -3,25 +3,8 @@
 import React from "react";
 import Link from "next/link";
 import { useProducts } from "@/context/ProductContext";
-
-const bnNumber = (value: number) => {
-  return new Intl.NumberFormat("bn-BD", {
-    maximumFractionDigits: 1,
-  }).format(value);
-};
-
-const getUnit = (unit: string) => {
-  const units: Record<string, string> = {
-    kg: "কেজি",
-    liter: "লিটার",
-    litre: "লিটার",
-    piece: "পিস",
-    pcs: "পিস",
-    dozen: "ডজন",
-  };
-
-  return units[unit?.toLowerCase()] ?? unit ?? "কেজি";
-};
+import ProductIcon from "@/components/ProductIcon";
+import { bnNumber, getUnit } from "@/lib/format";
 
 const PriceFallers = () => {
   const { products, loading, error } = useProducts();
@@ -70,10 +53,13 @@ const PriceFallers = () => {
                 className="block rounded-[14px] border border-[#e2eae3] bg-[#fbfdfb] p-3 transition-shadow hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700"
               >
                 <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#f0f5f0] text-xl">
-                    <span aria-hidden="true">
-                      {product.image || product.categoryIcon || "🛒"}
-                    </span>
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-[#f0f5f0] text-xl">
+                    <ProductIcon
+                      image={product.image}
+                      categoryIcon={product.categoryIcon}
+                      size={24}
+                      imgClassName="h-6 w-6 object-contain"
+                    />
                   </div>
 
                   <div className="min-w-0">

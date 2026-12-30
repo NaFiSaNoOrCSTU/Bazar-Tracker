@@ -8,7 +8,14 @@ export const POST = async (req: Request) => {
     const res = await handler.POST(req);
     return res;
   } catch (error) {
-    console.error("SERVER ERROR DETAILS:", error);
+    if (process.env.NODE_ENV !== "production") {
+      console.error("Auth POST error:", error);
+    } else {
+      console.error(
+        "Auth POST error:",
+        error instanceof Error ? error.message : "Unknown error"
+      );
+    }
     throw error;
   }
 };

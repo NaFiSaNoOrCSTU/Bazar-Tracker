@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { API_BASE_URL } from "@/lib/api";
+import ProductIcon from "@/components/ProductIcon";
+import { bnNumber as formatBnNumber, getUnit } from "@/lib/format";
 import toast from "react-hot-toast";
 
 type ProductDetailContentProps = {
@@ -38,24 +40,7 @@ type ProductDetails = {
   markets?: Market[];
 };
 
-const bnNumber = (value: number) => {
-  return new Intl.NumberFormat("bn-BD", {
-    maximumFractionDigits: 2,
-  }).format(value);
-};
-
-const getUnit = (unit: string) => {
-  const units: Record<string, string> = {
-    kg: "কেজি",
-    liter: "লিটার",
-    litre: "লিটার",
-    piece: "পিস",
-    pcs: "পিস",
-    dozen: "ডজন",
-  };
-
-  return units[unit?.toLowerCase()] ?? unit ?? "কেজি";
-};
+const bnNumber = (value: number) => formatBnNumber(value, 2);
 
 const LoadingSkeleton = () => {
   return (
@@ -81,7 +66,7 @@ const ProductDetailContent = ({ slug }: ProductDetailContentProps) => {
   useEffect(() => {
     if (!authPending && !session?.user) {
       toast.error("বিস্তারিত দেখতে অনুগ্রহ করে আগে সাইন ইন করুন");
-      router.push(`/signin?callbackUrl=/product/${currentSlug}`);
+      router.push(`/signin?callbackUrl=${encodeURIComponent(`/product/${currentSlug}`)}`);
     }
   }, [authPending, session, router, currentSlug]);
 
@@ -220,10 +205,13 @@ const ProductDetailContent = ({ slug }: ProductDetailContentProps) => {
 
         <section className="flex flex-col justify-between gap-3 rounded-2xl border border-[#e0e8e1] bg-[#fbfdfb] p-4 sm:flex-row sm:items-center sm:px-5 sm:py-4">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#f0f5f0] text-3xl sm:h-[60px] sm:w-[60px]">
-              <span aria-hidden="true">
-                {details.image || details.categoryIcon || "🛒"}
-              </span>
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#f0f5f0] text-3xl sm:h-[60px] sm:w-[60px]">
+              <ProductIcon
+                image={details.image}
+                categoryIcon={details.categoryIcon}
+                size={40}
+                imgClassName="h-10 w-10 object-contain"
+              />
             </div>
 
             <div className="min-w-0">
@@ -319,13 +307,34 @@ const ProductDetailContent = ({ slug }: ProductDetailContentProps) => {
                 </p>
 
                 <p className="mt-1 text-xs text-[#1D271F]">
-                  প্রতি কেজি-এর হিসাবে
+                  প্রতি {getUnit(details.unit)}-এর হিসাবে
                 </p>
               </div>
             </div>
           ) : (
             <div className="rounded-xl border border-[#e2eae3] p-4 text-center text-xs text-[#778078]">
               দামের সারসংক্ষেপের তথ্য পাওয়া যায়নি
+            </div>
+          )}
+
+          {(details.lastWeek !== undefined || details.lastMonth !== undefined) && (
+            <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {details.lastWeek !== undefined && (
+                <div className="flex items-center justify-between rounded-xl border border-[#e2eae3] bg-[#f4f9f5] px-3 py-2.5 text-sm">
+                  <span className="text-[#778078]">গত সপ্তাহের দাম</span>
+                  <span className="font-bold text-[#1D271F]">
+                    {bnNumber(details.lastWeek)} টাকা
+                  </span>
+                </div>
+              )}
+              {details.lastMonth !== undefined && (
+                <div className="flex items-center justify-between rounded-xl border border-[#e2eae3] bg-[#f4f9f5] px-3 py-2.5 text-sm">
+                  <span className="text-[#778078]">গত মাসের দাম</span>
+                  <span className="font-bold text-[#1D271F]">
+                    {bnNumber(details.lastMonth)} টাকা
+                  </span>
+                </div>
+              )}
             </div>
           )}
 

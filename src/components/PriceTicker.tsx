@@ -1,45 +1,9 @@
 "use client";
 
 import React from "react";
-import { useProducts, type Product } from "@/context/ProductContext";
-
-const bnNumber = (value: number) => {
-  return new Intl.NumberFormat("bn-BD", {
-    maximumFractionDigits: 1,
-  }).format(value);
-};
-
-const getUnit = (unit: string) => {
-  const units: Record<string, string> = {
-    kg: "কেজি",
-    liter: "লিটার",
-    piece: "পিস",
-    pcs: "পিস",
-    dozen: "ডজন",
-  };
-
-  return units[unit?.toLowerCase()] ?? unit ?? "কেজি";
-};
-
-const ProductIcon = ({ product }: { product: Product }) => {
-  const icon = product.image || product.categoryIcon || "🛒";
-
-  if (/^https?:\/\//i.test(icon)) {
-    return (
-      <img
-        src={icon}
-        alt=""
-        className="h-5 w-5 shrink-0 object-contain"
-      />
-    );
-  }
-
-  return (
-    <span className="text-sm leading-none" aria-hidden="true">
-      {icon}
-    </span>
-  );
-};
+import { useProducts } from "@/context/ProductContext";
+import ProductIcon from "@/components/ProductIcon";
+import { bnNumber, getUnit } from "@/lib/format";
 
 const PriceTicker = () => {
   const { products, loading, error } = useProducts();
@@ -82,7 +46,13 @@ const PriceTicker = () => {
                 key={`${product.id}-${index}`}
                 className="flex h-12 shrink-0 items-center gap-2 border-r border-[#e2eae3] px-3 sm:px-4"
               >
-                <ProductIcon product={product} />
+                <ProductIcon
+                  image={product.image}
+                  categoryIcon={product.categoryIcon}
+                  size={20}
+                  imgClassName="h-5 w-5 shrink-0 object-contain"
+                  textClassName="text-sm leading-none"
+                />
 
                 <span className="whitespace-nowrap text-sm font-medium text-[#1D271F] sm:text-sm">
                   {product.nameBn}

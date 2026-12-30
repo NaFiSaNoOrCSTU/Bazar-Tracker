@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import UserAvatar from "@/components/UserAvatar";
 import toast from "react-hot-toast";
 
 const ProfilePage = () => {
@@ -14,7 +15,7 @@ const ProfilePage = () => {
   useEffect(() => {
     if (!isPending && !session?.user) {
       toast.error("প্রোফাইল দেখতে অনুগ্রহ করে আগে সাইন ইন করুন!");
-      router.push("/signin");
+      router.push("/signin?callbackUrl=/profile");
     }
     if (session?.user?.name) {
       setName(session.user.name);
@@ -29,7 +30,7 @@ const ProfilePage = () => {
         return;
       }
       toast.success("সফলভাবে সাইন আউট হয়েছে!");
-      router.push("/signin");
+      router.push("/signin?callbackUrl=/profile");
       router.refresh();
     } catch {
       toast.error("সাইন আউট সম্পন্ন করা যায়নি!");
@@ -100,7 +101,6 @@ const ProfilePage = () => {
   }
 
   const user = session.user;
-  const initialLetter = user.name?.charAt(0).toUpperCase() || "U";
 
   return (
     <main className="min-h-screen bg-[#f0f5f0] px-4 py-10 text-[#222e25]">
@@ -118,20 +118,12 @@ const ProfilePage = () => {
         <div className="flex flex-col gap-4 rounded-3xl border border-[#e2ece3] bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-7">
           <div className="flex items-center gap-4">
             <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#f0f5f0] shadow-sm">
-              {user.image ? (
-                <img
-                  src={user.image}
-                  alt={user.name || "User"}
-                  className="h-full w-full object-cover"
-                  onError={(e) => {
-                    (e.currentTarget as HTMLElement).style.display = "none";
-                  }}
-                />
-              ) : (
-                <span className="text-2xl font-bold text-[#058241]">
-                  {initialLetter}
-                </span>
-              )}
+              <UserAvatar
+                src={user.image}
+                name={user.name}
+                size={80}
+                fallbackClassName="text-2xl font-bold text-[#058241]"
+              />
             </div>
 
             <div className="min-w-0">

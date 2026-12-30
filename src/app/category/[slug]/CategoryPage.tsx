@@ -3,35 +3,15 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useProducts } from "@/context/ProductContext";
+import ProductIcon from "@/components/ProductIcon";
+import { bnNumber, getUnit } from "@/lib/format";
+import { CATEGORIES } from "@/lib/constants";
 
 type CategoryPageProps = {
   slug: string;
 };
 
 type SortOption = "default" | "low" | "high";
-
-const bnNumber = (value: number) => {
-  return new Intl.NumberFormat("bn-BD", {
-    maximumFractionDigits: 1,
-  }).format(value);
-};
-
-const getUnit = (unit: string) => {
-  const units: Record<string, string> = {
-    kg: "কেজি",
-    liter: "লিটার",
-    litre: "লিটার",
-    piece: "পিস",
-    pcs: "পিস",
-    dozen: "ডজন",
-  };
-
-  return units[unit?.toLowerCase()] ?? unit ?? "কেজি";
-};
-
-const getProductIcon = (image?: string, categoryIcon?: string) => {
-  return image || categoryIcon || "🛒";
-};
 
 const CategoryPage = ({ slug }: CategoryPageProps) => {
   const { products, loading, error } = useProducts();
@@ -56,8 +36,15 @@ const CategoryPage = ({ slug }: CategoryPageProps) => {
     return list;
   }, [categoryProducts, sortBy]);
 
-  const categoryName = categoryProducts[0]?.categoryNameBn ?? "";
-  const categoryIcon = categoryProducts[0]?.categoryIcon ?? "🛒";
+  const knownCategory = useMemo(
+    () => CATEGORIES.find((c) => c.slug.toLowerCase() === slug.toLowerCase()),
+    [slug]
+  );
+
+  const categoryName =
+    categoryProducts[0]?.categoryNameBn ?? knownCategory?.nameBn ?? "";
+  const categoryIcon =
+    categoryProducts[0]?.categoryIcon ?? knownCategory?.icon ?? "🛒";
 
   if (loading) {
     return (
@@ -119,15 +106,19 @@ const CategoryPage = ({ slug }: CategoryPageProps) => {
       <section className="flex min-h-[60vh] items-center justify-center bg-[#f0f5f0] px-4">
         <div className="text-center">
           <span className="text-4xl" aria-hidden="true">
-            🛒
+            {knownCategory ? knownCategory.icon : "🛒"}
           </span>
 
           <h1 className="mt-4 text-lg font-bold text-[#303a32]">
-            ক্যাটাগরি পাওয়া যায়নি
+            {knownCategory
+              ? `${knownCategory.nameBn} ক্যাটাগরিতে এখনো কোনো পণ্য নেই`
+              : "ক্যাটাগরি পাওয়া যায়নি"}
           </h1>
 
           <p className="mt-2 text-sm text-[#778078]">
-            এই ক্যাটাগরিতে কোনো পণ্য নেই অথবা ক্যাটাগরিটি সঠিক নয়।
+            {knownCategory
+              ? "শীঘ্রই এই ক্যাটাগরিতে নতুন পণ্যের দাম যোগ করা হবে।"
+              : "এই ক্যাটাগরিতে কোনো পণ্য নেই অথবা ক্যাটাগরিটি সঠিক নয়।"}
           </p>
 
           <Link
@@ -190,10 +181,6 @@ const CategoryPage = ({ slug }: CategoryPageProps) => {
           {sortedProducts.map((product) => {
             const trend = product.change?.dir ?? "flat";
             const percentage = Math.abs(product.change?.pct ?? 0);
-            const icon = getProductIcon(
-              product.image,
-              product.categoryIcon
-            );
 
             return (
               <Link
@@ -204,7 +191,12 @@ const CategoryPage = ({ slug }: CategoryPageProps) => {
               >
                 <div className="flex items-center gap-2.5">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-[#f0f5f0] text-xl">
-                    {icon}
+                    <ProductIcon
+                      image={product.image}
+                      categoryIcon={product.categoryIcon}
+                      size={24}
+                      imgClassName="h-6 w-6 object-contain"
+                    />
                   </div>
 
                   <div className="min-w-0">

@@ -6,7 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { API_BASE_URL } from "@/lib/api";
 import ProductIcon from "@/components/ProductIcon";
-import { bnNumber as formatBnNumber, getUnit } from "@/lib/format";
+import { bnNumber as formatBnNumber, formatUpdatedAt, getUnit } from "@/lib/format";
 import toast from "react-hot-toast";
 
 type ProductDetailContentProps = {
@@ -38,6 +38,7 @@ type ProductDetails = {
     pct: number;
   };
   markets?: Market[];
+  updatedAt?: string;
 };
 
 const bnNumber = (value: number) => formatBnNumber(value, 2);
@@ -234,6 +235,12 @@ const ProductDetailContent = ({ slug }: ProductDetailContentProps) => {
                       )} টাকা`
                     : "গতকালের তুলনায় আজ দামের পরিবর্তন নেই"}
               </p>
+
+              {details.updatedAt && formatUpdatedAt(details.updatedAt) && (
+                <p className="mt-1 text-xs font-medium text-[#058241]">
+                  সর্বশেষ আপডেট: {formatUpdatedAt(details.updatedAt)}
+                </p>
+              )}
             </div>
           </div>
 

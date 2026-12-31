@@ -38,3 +38,37 @@ export function getSafeCallbackUrl(raw: string | null): string {
 export function isHttpImageUrl(value?: string): boolean {
   return !!value && /^https?:\/\//i.test(value.trim());
 }
+
+export function formatUpdatedAt(dateString?: string): string {
+  if (!dateString) return "";
+  const date = new Date(dateString);
+  if (Number.isNaN(date.getTime())) return "";
+
+  return new Intl.DateTimeFormat("bn-BD", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: "Asia/Dhaka",
+  }).format(date);
+}
+
+export function getLatestUpdatedAt(
+  items: ReadonlyArray<{ updatedAt?: string }>
+): string {
+  let latestMs = 0;
+  let latestValue = "";
+
+  for (const item of items) {
+    if (!item.updatedAt) continue;
+    const ms = Date.parse(item.updatedAt);
+    if (!Number.isNaN(ms) && ms > latestMs) {
+      latestMs = ms;
+      latestValue = item.updatedAt;
+    }
+  }
+
+  return latestValue;
+}

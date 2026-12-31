@@ -5,11 +5,13 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
   type ReactNode,
 } from "react";
 
 import { API_BASE_URL } from "@/lib/api";
+import { getLatestUpdatedAt } from "@/lib/format";
 
 export type Product = {
   id: number;
@@ -28,12 +30,14 @@ export type Product = {
     dir: "up" | "down" | "flat";
     pct: number;
   };
+  updatedAt?: string;
 };
 
 type ProductContextType = {
   products: Product[];
   loading: boolean;
   error: string;
+  lastUpdated: string;
   refreshProducts: () => Promise<void>;
 };
 
@@ -86,12 +90,18 @@ export const ProductProvider = ({ children }: { children: ReactNode }) => {
     refreshProducts();
   }, [refreshProducts]);
 
+  const lastUpdated = useMemo(
+    () => getLatestUpdatedAt(products),
+    [products]
+  );
+
   return (
     <ProductContext.Provider
       value={{
         products,
         loading,
         error,
+        lastUpdated,
         refreshProducts,
       }}
     >

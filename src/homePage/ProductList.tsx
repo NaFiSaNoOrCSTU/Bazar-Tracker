@@ -5,13 +5,13 @@ import Link from "next/link";
 import { FaMagnifyingGlass, FaXmark } from "react-icons/fa6";
 import { useProducts } from "@/context/ProductContext";
 import ProductIcon from "@/components/ProductIcon";
-import { bnNumber, getUnit } from "@/lib/format";
+import { bnNumber, formatUpdatedAt, getUnit } from "@/lib/format";
 
 type TrendFilter = "all" | "up" | "down";
 type SortOption = "default" | "low" | "high";
 
 const ProductList = () => {
-  const { products, loading, error, refreshProducts } = useProducts();
+  const { products, loading, error, lastUpdated, refreshProducts } = useProducts();
   const [searchTerm, setSearchTerm] = useState("");
   const [trendFilter, setTrendFilter] = useState<TrendFilter>("all");
   const [sortBy, setSortBy] = useState<SortOption>("default");
@@ -72,6 +72,11 @@ const ProductList = () => {
                     filteredProducts.length
                   )}টি পণ্য দেখানো হচ্ছে`}
             </p>
+            {!loading && lastUpdated && (
+              <p className="mt-1 text-[11px] font-medium text-[#058241]">
+                সর্বশেষ আপডেট: {formatUpdatedAt(lastUpdated)}
+              </p>
+            )}
           </div>
 
           {!loading && !error && hasActiveFilter && (

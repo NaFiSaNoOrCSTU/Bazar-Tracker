@@ -8,7 +8,11 @@ import { API_BASE_URL } from "@/lib/api";
 import { useProducts } from "@/context/ProductContext";
 import ProductIcon from "@/components/ProductIcon";
 import { CATEGORIES, DIVISIONS, UNITS } from "@/lib/constants";
-import { bnNumber as formatBnNumber } from "@/lib/format";
+import {
+  bnNumber as formatBnNumber,
+  formatUpdatedAt,
+  getLatestUpdatedAt,
+} from "@/lib/format";
 import toast from "react-hot-toast";
 
 type MarketRow = {
@@ -43,6 +47,7 @@ type AdminProduct = {
     pct: number;
   };
   markets?: MarketData[];
+  updatedAt?: string;
 };
 
 type FormState = {
@@ -164,6 +169,11 @@ const AdminPanel = () => {
   const [jsonText, setJsonText] = useState("");
   const [importing, setImporting] = useState(false);
 
+  const [autoRefresh, setAutoRefresh] = useState(false);
+  const [quickEditSlug, setQuickEditSlug] = useState<string | null>(null);
+  const [quickPrice, setQuickPrice] = useState("");
+  const [quickSaving, setQuickSaving] = useState(false);
+
   const userRole = (session?.user as { role?: string } | undefined)?.role;
   const userIsAdmin = isAdminRole(userRole);
 
@@ -174,8 +184,10 @@ const AdminPanel = () => {
     }
   }, [isPending, session, router]);
 
-  const fetchProducts = useCallback(async () => {
-    setLoadingList(true);
+  const fetchProducts = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoadingList(true);
+    }
     setApiError("");
     try {
       const res = await fetch(`${API_BASE}/api/products`, {
@@ -191,9 +203,13 @@ const AdminPanel = () => {
       const message =
         err instanceof Error ? err.message : "সার্ভার থেকে পণ্য লোড করা যায়নি।";
       setApiError(message);
-      setProducts([]);
+      if (!silent) {
+        setProducts([]);
+      }
     } finally {
-      setLoadingList(false);
+      if (!silent) {
+        setLoadingList(false);
+      }
     }
   }, []);
 
@@ -202,6 +218,77 @@ const AdminPanel = () => {
       fetchProducts();
     }
   }, [isPending, session, userIsAdmin, fetchProducts]);
+
+  useEffect(() => {
+    if (!autoRefresh || isPending || !session?.user || !userIsAdmin || quickEditSlug) {
+      return;
+    }
+
+    const timer = setInterval(() => {
+      void fetchProducts(true);
+    }, 30000);
+
+    return () => clearInterval(timer);
+  }, [autoRefresh, isPending, session, userIsAdmin, quickEditSlug, fetchProducts]);
+
+  const handleStartQuickEdit = (product: AdminProduct) => {
+    setQuickEditSlug(product.slug);
+    setQuickPrice(String(product.today));
+  };
+
+  const handleCancelQuickEdit = () => {
+    setQuickEditSlug(null);
+    setQuickPrice("");
+  };
+
+  const handleSaveQuickPrice = async (product: AdminProduct) => {
+    const trimmed = quickPrice.trim();
+    const newPrice = Number(trimmed);
+
+    if (!trimmed || !Number.isFinite(newPrice) || newPrice < 0) {
+      toast.error("সঠিক আজকের দাম দিন।");
+      return;
+    }
+
+    if (newPrice === product.today) {
+      handleCancelQuickEdit();
+      return;
+    }
+
+    setQuickSaving(true);
+    try {
+      const token = await getAuthToken();
+      const res = await fetch(
+        `${API_BASE}/api/products/${encodeURIComponent(product.slug)}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ today: newPrice }),
+        }
+      );
+
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(body?.message || "দাম আপডেট করা যায়নি।");
+      }
+
+      toast.success(`"${product.nameBn}" এর দাম আপডেট হয়েছে!`);
+      handleCancelQuickEdit();
+      await Promise.all([fetchProducts(true), refreshProducts()]);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "আপডেট ব্যর্থ!");
+    } finally {
+      setQuickSaving(false);
+    }
+  };
+
+  const latestUpdatedAt = useMemo(
+    () => getLatestUpdatedAt(products),
+    [products]
+  );
 
   const stats = useMemo(() => {
     let up = 0;
@@ -582,13 +669,30 @@ const AdminPanel = () => {
             </h1>
             <p className="mt-1 text-xs text-[#778078]">
               API সার্ভার: <code className="rounded bg-[#eef4ef] px-1.5 py-0.5">{API_BASE}</code>
+              {latestUpdatedAt && formatUpdatedAt(latestUpdatedAt) && (
+                <span className="ml-2 inline-block font-medium text-[#058241]">
+                  · সর্বশেষ আপডেট: {formatUpdatedAt(latestUpdatedAt)}
+                </span>
+              )}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={fetchProducts}
+              onClick={() => setAutoRefresh((prev) => !prev)}
+              aria-pressed={autoRefresh}
+              className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                autoRefresh
+                  ? "border-[#058241] bg-[#edf6ef] text-[#058241]"
+                  : "border-[#d6e2d8] bg-white text-[#1D271F] hover:bg-[#f3f8f4]"
+              }`}
+            >
+              {autoRefresh ? "● অটো-রিফ্রেশ চালু (৩০ সে.)" : "অটো-রিফ্রেশ বন্ধ"}
+            </button>
+            <button
+              type="button"
+              onClick={() => void fetchProducts()}
               className="rounded-xl border border-[#d6e2d8] bg-white px-4 py-2 text-xs font-semibold text-[#1D271F] transition hover:bg-[#f3f8f4]"
             >
               রিফ্রেশ
@@ -726,7 +830,7 @@ const AdminPanel = () => {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[680px] text-left text-sm">
+                <table className="w-full min-w-[780px] text-left text-sm">
                   <thead>
                     <tr className="border-b border-[#e2eae3] text-xs text-[#778078]">
                       <th className="py-2.5 pr-3 font-semibold">পণ্য</th>
@@ -735,6 +839,7 @@ const AdminPanel = () => {
                       <th className="px-3 py-2.5 font-semibold">গতকাল</th>
                       <th className="px-3 py-2.5 font-semibold">পরিবর্তন</th>
                       <th className="px-3 py-2.5 font-semibold">বাজার</th>
+                      <th className="px-3 py-2.5 font-semibold">আপডেট</th>
                       <th className="py-2.5 pl-3 text-right font-semibold">
                         অ্যাকশন
                       </th>
@@ -769,11 +874,67 @@ const AdminPanel = () => {
                           <td className="px-3 py-3 text-xs text-[#1D271F]">
                             {product.categoryIcon} {product.categoryNameBn}
                           </td>
-                          <td className="px-3 py-3 font-bold text-[#1D271F]">
-                            ৳ {bnNumber(product.today)}{" "}
-                            <span className="text-[11px] font-normal text-[#778078]">
-                              /{getUnitLabel(product.unit)}
-                            </span>
+                          <td className="px-3 py-3">
+                            {quickEditSlug === product.slug ? (
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  type="number"
+                                  step="any"
+                                  min="0"
+                                  autoFocus
+                                  disabled={quickSaving}
+                                  value={quickPrice}
+                                  onChange={(e) => setQuickPrice(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+                                      void handleSaveQuickPrice(product);
+                                    } else if (e.key === "Escape") {
+                                      handleCancelQuickEdit();
+                                    }
+                                  }}
+                                  aria-label={`${product.nameBn} এর নতুন দাম`}
+                                  className="w-20 rounded-lg border border-[#058241] bg-white px-2 py-1 text-xs font-bold text-[#1D271F] outline-none"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={quickSaving}
+                                  onClick={() => void handleSaveQuickPrice(product)}
+                                  title="সংরক্ষণ করুন"
+                                  className="rounded-md bg-[#058241] px-2 py-1 text-xs font-bold text-white hover:bg-[#046e37] disabled:opacity-60"
+                                >
+                                  {quickSaving ? "…" : "✓"}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={quickSaving}
+                                  onClick={handleCancelQuickEdit}
+                                  title="বাতিল"
+                                  className="rounded-md border border-[#d6e2d8] bg-white px-2 py-1 text-xs font-semibold text-[#5C695F] hover:bg-[#f3f8f4]"
+                                >
+                                  ×
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleStartQuickEdit(product)}
+                                title="দ্রুত আজকের দাম পরিবর্তন করুন"
+                                className="group inline-flex items-center gap-1.5 rounded-lg px-1.5 py-0.5 font-bold text-[#1D271F] transition hover:bg-[#e6f3ea]"
+                              >
+                                <span>
+                                  ৳ {bnNumber(product.today)}{" "}
+                                  <span className="text-[11px] font-normal text-[#778078]">
+                                    /{getUnitLabel(product.unit)}
+                                  </span>
+                                </span>
+                                <span
+                                  className="text-[10px] text-[#058241] opacity-60 transition group-hover:opacity-100"
+                                  aria-hidden="true"
+                                >
+                                  ✎
+                                </span>
+                              </button>
+                            )}
                           </td>
                           <td className="px-3 py-3 text-xs text-[#778078]">
                             ৳ {bnNumber(product.yesterday)}
@@ -794,6 +955,9 @@ const AdminPanel = () => {
                           </td>
                           <td className="px-3 py-3 text-xs text-[#778078]">
                             {bnNumber(product.markets?.length ?? 0)}টি
+                          </td>
+                          <td className="px-3 py-3 whitespace-nowrap text-[11px] text-[#5C695F]">
+                            {formatUpdatedAt(product.updatedAt) || "—"}
                           </td>
                           <td className="py-3 pl-3 text-right">
                             <div className="inline-flex gap-1.5">

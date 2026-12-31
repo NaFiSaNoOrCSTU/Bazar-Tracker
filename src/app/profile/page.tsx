@@ -30,6 +30,24 @@ type FavouriteItem = {
   };
 };
 
+type PriceAlertItem = {
+  id: string;
+  productSlug: string;
+  condition: "below" | "above";
+  targetPrice: number;
+  triggered: boolean;
+  createdAt: string;
+  product: {
+    id: number;
+    slug: string;
+    nameBn: string;
+    categoryIcon: string;
+    unit: string;
+    image?: string;
+    today: number;
+  };
+};
+
 const ProfilePage = () => {
   const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
@@ -39,6 +57,10 @@ const ProfilePage = () => {
   const [favourites, setFavourites] = useState<FavouriteItem[]>([]);
   const [loadingFavs, setLoadingFavs] = useState(true);
   const [removingSlug, setRemovingSlug] = useState<string | null>(null);
+
+  const [alerts, setAlerts] = useState<PriceAlertItem[]>([]);
+  const [loadingAlerts, setLoadingAlerts] = useState(true);
+  const [deletingAlertId, setDeletingAlertId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isPending && !session?.user) {
@@ -71,11 +93,53 @@ const ProfilePage = () => {
     }
   }, []);
 
+  const fetchAlerts = useCallback(async () => {
+    setLoadingAlerts(true);
+    try {
+      const token = await getAuthToken();
+      const res = await fetch(`${API_BASE_URL}/api/alerts`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        setAlerts([]);
+        return;
+      }
+      const data = (await res.json()) as PriceAlertItem[];
+      setAlerts(Array.isArray(data) ? data : []);
+    } catch {
+      setAlerts([]);
+    } finally {
+      setLoadingAlerts(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (!isPending && session?.user) {
       void fetchFavourites();
+      void fetchAlerts();
     }
-  }, [isPending, session, fetchFavourites]);
+  }, [isPending, session, fetchFavourites, fetchAlerts]);
+
+  const handleDeleteAlert = async (id: string, nameBn: string) => {
+    setDeletingAlertId(id);
+    try {
+      const token = await getAuthToken();
+      const res = await fetch(`${API_BASE_URL}/api/alerts/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        throw new Error("অ্যালার্ট মুছে ফেলা যায়নি।");
+      }
+      setAlerts((prev) => prev.filter((item) => item.id !== id));
+      toast.success(`"${nameBn}" এর অ্যালার্ট মুছে ফেলা হয়েছে।`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "সমস্যা হয়েছে!");
+    } finally {
+      setDeletingAlertId(null);
+    }
+  };
 
   const handleRemoveFavourite = async (slug: string, nameBn: string) => {
     setRemovingSlug(slug);
@@ -349,6 +413,102 @@ const ProfilePage = () => {
                   </div>
                 );
               })}
+            </div>
+          )}
+        </div>
+        {/* Price Alerts */}
+        <div className="mt-5 rounded-3xl border border-[#e2ece3] bg-white p-6 shadow-sm sm:p-7">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-base font-bold text-[#222e25]">
+              🔔 প্রাইস অ্যালার্ট ({bnNumber(alerts.length)})
+            </h3>
+            {alerts.some((a) => a.triggered) && (
+              <span className="rounded-full bg-[#edf6ef] px-2.5 py-0.5 text-xs font-bold text-[#058241]">
+                {bnNumber(alerts.filter((a) => a.triggered).length)}টি টার্গেট পূরণ!
+              </span>
+            )}
+          </div>
+
+          {loadingAlerts ? (
+            <div className="space-y-2.5">
+              {Array.from({ length: 2 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="h-16 animate-pulse rounded-2xl bg-[#f0f5f0]"
+                />
+              ))}
+            </div>
+          ) : alerts.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[#cfdcd1] bg-[#fbfdfb] px-4 py-8 text-center">
+              <p className="text-sm font-semibold text-[#1D271F]">
+                কোনো প্রাইস অ্যালার্ট সেট করা নেই
+              </p>
+              <p className="mt-1 text-xs text-[#6e7b71]">
+                যেকোনো পণ্যের বিস্তারিত পাতা থেকে &quot;🔔 প্রাইস অ্যালার্ট&quot; বাটনে ক্লিক করে টার্গেট দাম সেট করুন।
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {alerts.map((alert) => (
+                <div
+                  key={alert.id}
+                  className={`flex items-center justify-between gap-3 rounded-2xl border p-3 ${
+                    alert.triggered
+                      ? "border-[#9ce2b8] bg-[#f3fbf4]"
+                      : "border-[#e2eae3] bg-[#fbfdfb]"
+                  }`}
+                >
+                  <Link
+                    href={`/product/${alert.product.slug}`}
+                    className="flex min-w-0 flex-1 items-center gap-3"
+                  >
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white text-xl shadow-xs">
+                      <ProductIcon
+                        image={alert.product.image}
+                        categoryIcon={alert.product.categoryIcon}
+                        size={24}
+                        imgClassName="h-6 w-6 object-contain"
+                      />
+                    </div>
+
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate text-sm font-bold text-[#1D271F] hover:text-[#058241]">
+                          {alert.product.nameBn}
+                        </p>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            alert.triggered
+                              ? "bg-[#058241] text-white"
+                              : "bg-[#eef4ef] text-[#5C695F]"
+                          }`}
+                        >
+                          {alert.triggered ? "✓ টার্গেট পূরণ" : "অপেক্ষমাণ"}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#5C695F]">
+                        বর্তমান: ৳ {bnNumber(alert.product.today)} /{" "}
+                        {getUnit(alert.product.unit)} · টার্গেট:{" "}
+                        <span className="font-semibold text-[#1D271F]">
+                          ৳ {bnNumber(alert.targetPrice)}{" "}
+                          {alert.condition === "above" ? "বা বেশি" : "বা কম"}
+                        </span>
+                      </p>
+                    </div>
+                  </Link>
+
+                  <button
+                    type="button"
+                    disabled={deletingAlertId === alert.id}
+                    onClick={() =>
+                      void handleDeleteAlert(alert.id, alert.product.nameBn)
+                    }
+                    className="shrink-0 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-60"
+                  >
+                    {deletingAlertId === alert.id ? "..." : "মুছুন"}
+                  </button>
+                </div>
+              ))}
             </div>
           )}
         </div>

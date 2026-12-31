@@ -71,6 +71,17 @@ const ProductDetailContent = ({ slug }: ProductDetailContentProps) => {
   const [isSaved, setIsSaved] = useState(false);
   const [favBusy, setFavBusy] = useState(false);
 
+  const [alertOpen, setAlertOpen] = useState(false);
+  const [alertCondition, setAlertCondition] = useState<"below" | "above">("below");
+  const [alertTargetPrice, setAlertTargetPrice] = useState("");
+  const [alertSaving, setAlertSaving] = useState(false);
+
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportMarket, setReportMarket] = useState("");
+  const [reportSuggestedPrice, setReportSuggestedPrice] = useState("");
+  const [reportNote, setReportNote] = useState("");
+  const [reportSending, setReportSending] = useState(false);
+
   useEffect(() => {
     if (!authPending && !session?.user) {
       toast.error("বিস্তারিত দেখতে অনুগ্রহ করে আগে সাইন ইন করুন");
@@ -200,6 +211,122 @@ const ProductDetailContent = ({ slug }: ProductDetailContentProps) => {
     }
   };
 
+  const handleOpenAlertForm = () => {
+    if (!alertOpen && details) {
+      setAlertTargetPrice(String(details.today));
+    }
+    setAlertOpen((prev) => !prev);
+  };
+
+  const handleSaveAlert = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!details?.slug || alertSaving) return;
+
+    const targetPrice = Number(alertTargetPrice);
+    if (!alertTargetPrice.trim() || !Number.isFinite(targetPrice) || targetPrice < 0) {
+      toast.error("সঠিক টার্গেট দাম দিন।");
+      return;
+    }
+
+    setAlertSaving(true);
+    try {
+      const token = await getAuthToken();
+      const res = await fetch(`${API_BASE_URL}/api/alerts`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          productSlug: details.slug,
+          condition: alertCondition,
+          targetPrice,
+        }),
+      });
+
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(body?.message || "অ্যালার্ট সেট করা যায়নি।");
+      }
+
+      toast.success(
+        body?.triggered
+          ? "অ্যালার্ট সেট হয়েছে — বর্তমান দাম ইতিমধ্যেই আপনার টার্গেটে আছে!"
+          : "প্রাইস অ্যালার্ট সফলভাবে সেট হয়েছে! প্রোফাইলে দেখতে পাবেন।"
+      );
+      setAlertOpen(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "সমস্যা হয়েছে!");
+    } finally {
+      setAlertSaving(false);
+    }
+  };
+
+  const handleOpenReportForm = () => {
+    if (!reportOpen) {
+      setAlertOpen(false);
+      if (details?.markets && details.markets.length > 0 && !reportMarket) {
+        setReportMarket(details.markets[0].market);
+      }
+    }
+    setReportOpen((prev) => !prev);
+  };
+
+  const handleSubmitReport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!details?.slug || reportSending) return;
+
+    const trimmedPrice = reportSuggestedPrice.trim();
+    const trimmedNote = reportNote.trim();
+
+    if (!trimmedPrice && !trimmedNote) {
+      toast.error("সঠিক দাম অথবা ছোট একটি বিবরণ দিন।");
+      return;
+    }
+
+    const payload: Record<string, unknown> = {
+      productSlug: details.slug,
+      market: reportMarket.trim(),
+      note: trimmedNote,
+    };
+
+    if (trimmedPrice) {
+      const parsedPrice = Number(trimmedPrice);
+      if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+        toast.error("সঠিক প্রস্তাবিত দাম দিন।");
+        return;
+      }
+      payload.suggestedPrice = parsedPrice;
+    }
+
+    setReportSending(true);
+    try {
+      const token = await getAuthToken();
+      const res = await fetch(`${API_BASE_URL}/api/reports`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(body?.message || "রিপোর্ট পাঠানো যায়নি।");
+      }
+
+      toast.success("ধন্যবাদ! আপনার রিপোর্ট অ্যাডমিনের কাছে পাঠানো হয়েছে।");
+      setReportOpen(false);
+      setReportSuggestedPrice("");
+      setReportNote("");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "সমস্যা হয়েছে!");
+    } finally {
+      setReportSending(false);
+    }
+  };
+
   const markets = useMemo(() => details?.markets ?? [], [details?.markets]);
 
   const marketSummary = useMemo(() => {
@@ -317,23 +444,141 @@ const ProductDetailContent = ({ slug }: ProductDetailContentProps) => {
                 </p>
               )}
 
-              <button
-                type="button"
-                disabled={favBusy}
-                onClick={() => void handleToggleFavourite()}
-                className={`mt-2.5 inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition disabled:opacity-60 ${
-                  isSaved
-                    ? "border-[#e7807d] bg-[#fdf0ef] text-[#D03739] hover:bg-[#fbe3e1]"
-                    : "border-[#d6e2d8] bg-white text-[#1D271F] hover:border-[#058241] hover:text-[#058241]"
-                }`}
-              >
-                <span aria-hidden="true">{isSaved ? "♥" : "♡"}</span>
-                {favBusy
-                  ? "অপেক্ষা করুন..."
-                  : isSaved
-                    ? "সংরক্ষিত"
-                    : "পছন্দে সংরক্ষণ করুন"}
-              </button>
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={favBusy}
+                  onClick={() => void handleToggleFavourite()}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition disabled:opacity-60 ${
+                    isSaved
+                      ? "border-[#e7807d] bg-[#fdf0ef] text-[#D03739] hover:bg-[#fbe3e1]"
+                      : "border-[#d6e2d8] bg-white text-[#1D271F] hover:border-[#058241] hover:text-[#058241]"
+                  }`}
+                >
+                  <span aria-hidden="true">{isSaved ? "♥" : "♡"}</span>
+                  {favBusy
+                    ? "অপেক্ষা করুন..."
+                    : isSaved
+                      ? "সংরক্ষিত"
+                      : "পছন্দে সংরক্ষণ করুন"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleOpenAlertForm}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition ${
+                    alertOpen
+                      ? "border-[#058241] bg-[#edf6ef] text-[#058241]"
+                      : "border-[#d6e2d8] bg-white text-[#1D271F] hover:border-[#058241] hover:text-[#058241]"
+                  }`}
+                >
+                  <span aria-hidden="true">🔔</span>
+                  প্রাইস অ্যালার্ট
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleOpenReportForm}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition ${
+                    reportOpen
+                      ? "border-[#d03739] bg-[#fdf0ef] text-[#D03739]"
+                      : "border-[#d6e2d8] bg-white text-[#1D271F] hover:border-[#d03739] hover:text-[#D03739]"
+                  }`}
+                >
+                  <span aria-hidden="true">🚩</span>
+                  ভুল দাম রিপোর্ট
+                </button>
+              </div>
+
+              {reportOpen && (
+                <form
+                  onSubmit={(e) => void handleSubmitReport(e)}
+                  className="mt-2.5 space-y-2 rounded-xl border border-[#e7c5c4] bg-[#fdf6f5] p-3"
+                >
+                  <p className="text-xs font-semibold text-[#1D271F]">
+                    ভুল দাম রিপোর্ট করুন (অ্যাডমিন যাচাই করে আপডেট করবেন)
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      type="text"
+                      value={reportMarket}
+                      onChange={(e) => setReportMarket(e.target.value)}
+                      placeholder="বাজারের নাম (ঐচ্ছিক)"
+                      className="min-w-[160px] flex-1 rounded-lg border border-[#d6e2d8] bg-white px-2.5 py-1.5 text-xs text-[#1D271F] placeholder:text-gray-400 outline-none focus:border-[#058241]"
+                    />
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      value={reportSuggestedPrice}
+                      onChange={(e) => setReportSuggestedPrice(e.target.value)}
+                      placeholder="সঠিক দাম (টাকা)"
+                      className="w-32 rounded-lg border border-[#d6e2d8] bg-white px-2.5 py-1.5 text-xs text-[#1D271F] placeholder:text-gray-400 outline-none focus:border-[#058241]"
+                    />
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={reportNote}
+                    onChange={(e) => setReportNote(e.target.value)}
+                    placeholder="ছোট বিবরণ লিখুন (যেমন: আজ বাজারে দাম ৮০ টাকা)..."
+                    className="w-full rounded-lg border border-[#d6e2d8] bg-white px-2.5 py-1.5 text-xs text-[#1D271F] placeholder:text-gray-400 outline-none focus:border-[#058241]"
+                  />
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setReportOpen(false)}
+                      className="rounded-lg border border-[#d6e2d8] bg-white px-3 py-1 text-xs font-semibold text-[#5C695F] hover:bg-gray-50"
+                    >
+                      বাতিল
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={reportSending}
+                      className="rounded-lg bg-[#D03739] px-3 py-1 text-xs font-semibold text-white transition hover:bg-[#b52c2e] disabled:opacity-60"
+                    >
+                      {reportSending ? "পাঠানো হচ্ছে..." : "রিপোর্ট পাঠান"}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {alertOpen && (
+                <form
+                  onSubmit={(e) => void handleSaveAlert(e)}
+                  className="mt-2.5 flex flex-wrap items-center gap-2 rounded-xl border border-[#d6e2d8] bg-[#f4f9f5] p-2.5"
+                >
+                  <select
+                    value={alertCondition}
+                    onChange={(e) =>
+                      setAlertCondition(e.target.value as "below" | "above")
+                    }
+                    className="rounded-lg border border-[#d6e2d8] bg-white px-2.5 py-1.5 text-xs text-[#1D271F] outline-none focus:border-[#058241]"
+                  >
+                    <option value="below">দাম কমে হলে বা কম</option>
+                    <option value="above">দাম বেড়ে হলে বা বেশি</option>
+                  </select>
+
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    required
+                    value={alertTargetPrice}
+                    onChange={(e) => setAlertTargetPrice(e.target.value)}
+                    placeholder="টার্গেট দাম"
+                    aria-label="টার্গেট দাম"
+                    className="w-28 rounded-lg border border-[#d6e2d8] bg-white px-2.5 py-1.5 text-xs text-[#1D271F] placeholder:text-gray-400 outline-none focus:border-[#058241]"
+                  />
+
+                  <button
+                    type="submit"
+                    disabled={alertSaving}
+                    className="rounded-lg bg-[#058241] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#046e37] disabled:opacity-60"
+                  >
+                    {alertSaving ? "সেভ হচ্ছে..." : "সেট করুন"}
+                  </button>
+                </form>
+              )}
             </div>
           </div>
 

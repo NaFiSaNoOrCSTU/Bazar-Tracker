@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { API_BASE_URL } from "@/lib/api";
+import { getAuthToken } from "@/lib/auth-token";
 import { useProducts } from "@/context/ProductContext";
 import ProductIcon from "@/components/ProductIcon";
 import { CATEGORIES, DIVISIONS, UNITS } from "@/lib/constants";
@@ -63,7 +64,24 @@ type FormState = {
   markets: MarketRow[];
 };
 
-type ActiveTab = "list" | "form" | "import";
+type ActiveTab = "list" | "form" | "import" | "reports";
+
+type PriceReport = {
+  id: string;
+  userName: string;
+  userEmail: string;
+  productSlug: string;
+  productNameBn: string;
+  currentPrice: number;
+  unit: string;
+  market?: string;
+  suggestedPrice?: number | null;
+  note?: string;
+  status: "pending" | "resolved" | "dismissed";
+  createdAt: string;
+  updatedAt?: string;
+  resolvedBy?: string;
+};
 
 const API_BASE = API_BASE_URL;
 
@@ -127,25 +145,6 @@ const isAdminRole = (role: unknown) => {
     .includes("admin");
 };
 
-const getAuthToken = async (): Promise<string> => {
-  const res = await fetch("/api/auth/token", {
-    method: "GET",
-    credentials: "include",
-    cache: "no-store",
-  });
-
-  if (!res.ok) {
-    throw new Error("সেশন টোকেন পাওয়া যায়নি। আবার সাইন ইন করুন।");
-  }
-
-  const data = (await res.json()) as { token?: string };
-  if (!data?.token) {
-    throw new Error("JWT টোকেন পাওয়া যায়নি। BetterAuth jwt() plugin চেক করুন।");
-  }
-
-  return data.token;
-};
-
 const AdminPanel = () => {
   const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
@@ -173,6 +172,11 @@ const AdminPanel = () => {
   const [quickEditSlug, setQuickEditSlug] = useState<string | null>(null);
   const [quickPrice, setQuickPrice] = useState("");
   const [quickSaving, setQuickSaving] = useState(false);
+
+  const [reports, setReports] = useState<PriceReport[]>([]);
+  const [loadingReports, setLoadingReports] = useState(false);
+  const [reportFilter, setReportFilter] = useState<"all" | "pending" | "resolved" | "dismissed">("all");
+  const [updatingReportId, setUpdatingReportId] = useState<string | null>(null);
 
   const userRole = (session?.user as { role?: string } | undefined)?.role;
   const userIsAdmin = isAdminRole(userRole);
@@ -213,11 +217,34 @@ const AdminPanel = () => {
     }
   }, []);
 
+  const fetchReports = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoadingReports(true);
+    }
+    try {
+      const token = await getAuthToken();
+      const res = await fetch(`${API_BASE}/api/reports`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as PriceReport[];
+      setReports(Array.isArray(data) ? data : []);
+    } catch {
+      // Non-fatal in background fetch
+    } finally {
+      if (!silent) {
+        setLoadingReports(false);
+      }
+    }
+  }, []);
+
   useEffect(() => {
     if (!isPending && session?.user && userIsAdmin) {
       fetchProducts();
+      void fetchReports();
     }
-  }, [isPending, session, userIsAdmin, fetchProducts]);
+  }, [isPending, session, userIsAdmin, fetchProducts, fetchReports]);
 
   useEffect(() => {
     if (!autoRefresh || isPending || !session?.user || !userIsAdmin || quickEditSlug) {
@@ -226,10 +253,77 @@ const AdminPanel = () => {
 
     const timer = setInterval(() => {
       void fetchProducts(true);
+      void fetchReports(true);
     }, 30000);
 
     return () => clearInterval(timer);
-  }, [autoRefresh, isPending, session, userIsAdmin, quickEditSlug, fetchProducts]);
+  }, [autoRefresh, isPending, session, userIsAdmin, quickEditSlug, fetchProducts, fetchReports]);
+
+  const pendingReportsCount = useMemo(
+    () => reports.filter((r) => r.status === "pending").length,
+    [reports]
+  );
+
+  const filteredReports = useMemo(() => {
+    if (reportFilter === "all") return reports;
+    return reports.filter((r) => r.status === reportFilter);
+  }, [reports, reportFilter]);
+
+  const handleUpdateReportStatus = async (
+    id: string,
+    status: "pending" | "resolved" | "dismissed"
+  ) => {
+    setUpdatingReportId(id);
+    try {
+      const token = await getAuthToken();
+      const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(body?.message || "স্ট্যাটাস আপডেট করা যায়নি।");
+      }
+      setReports((prev) =>
+        prev.map((r) => (r.id === id ? { ...r, status } : r))
+      );
+      toast.success(
+        status === "resolved"
+          ? "রিপোর্ট সমাধান হয়েছে হিসেবে চিহ্নিত।"
+          : status === "dismissed"
+            ? "রিপোর্ট বাতিল করা হয়েছে।"
+            : "রিপোর্ট আবার অপেক্ষমাণে রাখা হয়েছে।"
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "সমস্যা হয়েছে!");
+    } finally {
+      setUpdatingReportId(null);
+    }
+  };
+
+  const handleDeleteReport = async (id: string) => {
+    setUpdatingReportId(id);
+    try {
+      const token = await getAuthToken();
+      const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        throw new Error("রিপোর্ট মুছে ফেলা যায়নি।");
+      }
+      setReports((prev) => prev.filter((r) => r.id !== id));
+      toast.success("রিপোর্ট মুছে ফেলা হয়েছে।");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "সমস্যা হয়েছে!");
+    } finally {
+      setUpdatingReportId(null);
+    }
+  };
 
   const handleStartQuickEdit = (product: AdminProduct) => {
     setQuickEditSlug(product.slug);
@@ -778,6 +872,31 @@ const AdminPanel = () => {
             }`}
           >
             JSON ইমপোর্ট
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("reports");
+              void fetchReports(true);
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition ${
+              activeTab === "reports"
+                ? "bg-[#058241] text-white"
+                : "border border-[#e2eae3] bg-[#fbfdfb] text-[#1D271F] hover:bg-white"
+            }`}
+          >
+            রিপোর্টসমূহ ({bnNumber(reports.length)})
+            {pendingReportsCount > 0 && (
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                  activeTab === "reports"
+                    ? "bg-white text-[#D03739]"
+                    : "bg-[#D03739] text-white"
+                }`}
+              >
+                {bnNumber(pendingReportsCount)}
+              </span>
+            )}
           </button>
         </div>
 
@@ -1372,6 +1491,170 @@ const AdminPanel = () => {
                 {importing ? "ইমপোর্ট হচ্ছে..." : "MongoDB-তে ইমপোর্ট করুন"}
               </button>
             </div>
+          </section>
+        )}
+
+        {/* REPORTS TAB */}
+        {activeTab === "reports" && (
+          <section className="rounded-2xl border border-[#e2eae3] bg-[#fbfdfb] p-4 sm:p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-[#1D271F]">
+                  ভুল দামের রিপোর্টসমূহ
+                </h2>
+                <p className="text-xs text-[#778078]">
+                  ব্যবহারকারীদের পাঠানো ভুল দামের রিপোর্ট যাচাই করে সমাধান বা বাতিল করুন।
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { id: "all", label: "সব" },
+                    { id: "pending", label: "অপেক্ষমাণ" },
+                    { id: "resolved", label: "সমাধান" },
+                    { id: "dismissed", label: "বাতিল" },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setReportFilter(item.id)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                      reportFilter === item.id
+                        ? "bg-[#058241] text-white"
+                        : "border border-[#d6e2d8] bg-white text-[#1D271F] hover:bg-[#eef4ef]"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {loadingReports ? (
+              <div className="space-y-2 py-4">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="h-20 animate-pulse rounded-xl bg-[#eef4ef]"
+                  />
+                ))}
+              </div>
+            ) : filteredReports.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-[#cfdcd1] py-12 text-center">
+                <p className="text-3xl" aria-hidden="true">
+                  ✅
+                </p>
+                <p className="mt-2 text-sm font-semibold text-[#1D271F]">
+                  কোনো রিপোর্ট পাওয়া যায়নি
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {filteredReports.map((report) => {
+                  const busy = updatingReportId === report.id;
+                  return (
+                    <div
+                      key={report.id}
+                      className="rounded-xl border border-[#e2eae3] bg-white p-4"
+                    >
+                      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Link
+                              href={`/product/${report.productSlug}`}
+                              className="text-sm font-bold text-[#1D271F] hover:text-[#058241]"
+                            >
+                              {report.productNameBn}
+                            </Link>
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                report.status === "pending"
+                                  ? "bg-[#fef6e7] text-[#b46b0a]"
+                                  : report.status === "resolved"
+                                    ? "bg-[#edf6ef] text-[#058241]"
+                                    : "bg-[#f3f4f6] text-[#5C695F]"
+                              }`}
+                            >
+                              {report.status === "pending"
+                                ? "অপেক্ষমাণ"
+                                : report.status === "resolved"
+                                  ? "সমাধান হয়েছে"
+                                  : "বাতিল"}
+                            </span>
+                          </div>
+
+                          <p className="mt-1 text-xs text-[#5C695F]">
+                            বর্তমান দাম:{" "}
+                            <span className="font-semibold text-[#1D271F]">
+                              ৳ {bnNumber(report.currentPrice)}
+                            </span>
+                            {report.suggestedPrice !== null &&
+                              report.suggestedPrice !== undefined && (
+                                <>
+                                  {" "}
+                                  → প্রস্তাবিত:{" "}
+                                  <span className="font-bold text-[#D03739]">
+                                    ৳ {bnNumber(report.suggestedPrice)}
+                                  </span>
+                                </>
+                              )}
+                            {report.market ? ` · বাজার: ${report.market}` : ""}
+                          </p>
+
+                          {report.note && (
+                            <p className="mt-1.5 rounded-lg bg-[#f4f9f5] px-3 py-2 text-xs text-[#1D271F]">
+                              &ldquo;{report.note}&rdquo;
+                            </p>
+                          )}
+
+                          <p className="mt-1.5 text-[11px] text-[#778078]">
+                            রিপোর্টার: {report.userName} ({report.userEmail || "N/A"}) ·{" "}
+                            {formatUpdatedAt(report.createdAt)}
+                          </p>
+                        </div>
+
+                        <div className="flex shrink-0 flex-wrap gap-1.5">
+                          {report.status !== "resolved" && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                void handleUpdateReportStatus(report.id, "resolved")
+                              }
+                              className="rounded-lg bg-[#058241] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#046e37] disabled:opacity-50"
+                            >
+                              সমাধান
+                            </button>
+                          )}
+                          {report.status !== "dismissed" && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                void handleUpdateReportStatus(report.id, "dismissed")
+                              }
+                              className="rounded-lg border border-[#d6e2d8] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1D271F] transition hover:bg-[#f3f8f4] disabled:opacity-50"
+                            >
+                              বাতিল
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void handleDeleteReport(report.id)}
+                            className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-50"
+                          >
+                            মুছুন
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </section>
         )}
       </div>

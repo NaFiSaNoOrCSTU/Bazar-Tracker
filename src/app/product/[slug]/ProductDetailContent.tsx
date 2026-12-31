@@ -7,9 +7,6 @@ import { authClient } from "@/lib/auth-client";
 import { API_BASE_URL } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth-token";
 import ProductIcon from "@/components/ProductIcon";
-import PriceHistoryChart, {
-  type PriceHistoryPoint,
-} from "@/components/PriceHistoryChart";
 import { bnNumber as formatBnNumber, formatUpdatedAt, getUnit } from "@/lib/format";
 import toast from "react-hot-toast";
 
@@ -42,7 +39,6 @@ type ProductDetails = {
     pct: number;
   };
   markets?: Market[];
-  priceHistory?: PriceHistoryPoint[];
   updatedAt?: string;
 };
 
@@ -682,15 +678,6 @@ const ProductDetailContent = ({ slug }: ProductDetailContentProps) => {
               )}
             </div>
           )}
-
-          <PriceHistoryChart
-            unit={details.unit}
-            today={details.today}
-            yesterday={details.yesterday}
-            lastWeek={details.lastWeek}
-            lastMonth={details.lastMonth}
-            priceHistory={details.priceHistory}
-          />
 
           <h2 className="mb-3 mt-4 text-lg font-semibold text-[#1D271F]">
             বাজারভিত্তিক আজকের দাম

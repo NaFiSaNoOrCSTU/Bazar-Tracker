@@ -1,35 +1,58 @@
-BazarTracker (বাজার ট্রেকার) 🛒
-A modern web platform designed to monitor, track, and compare the daily market prices of essential daily commodities. It provides price transparency for daily groceries, helping consumers make informed purchasing decisions.
-BazarTracker serves as an interactive price-tracking dashboard for everyday grocery essentials. The platform categorizes and displays up-to-date market rates across essential staples such as rice, lentils, oil, vegetables, fish, meat, dairy, and spices. Users can securely sign up, manage their account profile, and analyze price trends through a responsive, modern interface.
+# Bazar Tracker (বাজার ট্রেকার) — Frontend
 
-## Technologies
+A modern, Bengali-first web platform to monitor, compare, and track daily market prices of essential commodities across Bangladesh. Built with **Next.js 16**, **React 19**, **TypeScript**, **Tailwind CSS v4**, **Better Auth**, and **MongoDB**.
 
-- Next.js 16
-- TypeScript
-- Tailwind CSS
-- BetterAuth (Email/Password, Google)
-- MongoDB
-- Context API
-- react-hot-toast
+> **Backend API:** This frontend connects to [`BTT-S` (Bazar Tracker Server)](https://github.com/NaFiSaNoOrCSTU/Bazar-Tracker-server) via `NEXT_PUBLIC_API_URL`.
 
-## Key Features:
+## Features
 
-Multi-Provider Authentication (BetterAuth):
+- **Live Price Ticker, Risers & Fallers:** Scrolling ticker plus auto-sorted top 6 rising and top 6 falling commodities.
+- **Search, Filter & Sorting:** Instant search by Bengali name, slug, or category; trend filters (`সব`, `দাম বেড়েছে`, `দাম কমেছে`); price sorting (low-to-high / high-to-low).
+- **Category & Market Breakdown:** 8 essential categories (`চাল`, `ডাল`, `তেল`, `সবজি`, `মাছ`, `মাংস`, `ডিম-দুধ`, `মসলা`) with market-wise min, max, and average comparison table.
+- **Last-Updated Timestamps:** Localized `bn-BD` (`Asia/Dhaka`) update times shown on the homepage, product detail page, and admin table.
+- **Authentication & Profile (`Better Auth`):** Email/Password and Google OAuth, route protection via `proxy.ts`, JWT/JWKS token issuance, display-name update, and account management.
+- **Favourites & Price Alerts:** Save/unsave favourite products, set target price alerts (`below` / `above`), and view live `triggered` status on `/profile`.
+- **Wrong Price Reports:** Users can report inaccurate prices directly from product pages; admins review, resolve, dismiss, or delete reports from `/admin`.
+- **Admin Panel (`/admin`):** Role-based (`role: "admin"`) dashboard with live KPI stats, auto-refresh toggle (30s), quick inline price edit, full CRUD form, JSON bulk upsert (up to 500 items), and Reports review tab.
 
-Supports traditional credentials authentication (Email & Password) alongside seamless social login via Google OAuth.
+## Tech Stack
 
-Real-Time Toast Notifications:
+- Next.js 16 (App Router, Turbopack)
+- React 19 & TypeScript 5
+- Tailwind CSS v4 (forced light theme)
+- Better Auth (Email/Password, Google OAuth, `admin` & `jwt` plugins)
+- MongoDB Atlas
+- react-hot-toast & react-icons
 
-Integrated with react-hot-toast to provide instant user feedback on actions such as sign-in, account creation, logout, profile updates, and form validation errors.
+## Environment Variables (`.env`)
 
-Smooth Skeleton Loaders:
+```env
+MONGODB_URL=mongodb+srv://...
+DB_NAME=bazar-tracker
+BETTER_AUTH_SECRET=<random-32+-char-secret>
+BETTER_AUTH_URL=http://localhost:3000
+GOOGLE_CLIENT_ID=<google-oauth-client-id>
+GOOGLE_CLIENT_SECRET=<google-oauth-client-secret>
+NEXT_PUBLIC_API_URL=http://localhost:5000
+```
 
-Features animated placeholder skeleton loaders across profiles and data-fetching views, eliminating sudden layout shifts and improving perceived performance.
+## Local Development
 
-Category-Based Product Filtering:
+```bash
+npm install
+npm run dev
+```
 
-Organizes essential items into dedicated categories (Rice, Lentils, Oil, Vegetables, Fish, Meat, Dairy, and Spices) with instant navigation and price breakdowns.
+Build & type-check:
 
-User Profile & Account Management:
+```bash
+npx tsc --noEmit
+npm run build
+```
 
-Dedicated dashboard allowing authenticated users to review account details, preview OAuth profile avatars, update their display name, and securely sign out.
+## Project Context
+
+- **University:** Chandpur Science and Technology University
+- **Department:** Computer Science and Engineering
+- **Course:** CSE 3206 — Software Engineering Sessional
+- **Author:** Nafisa Noor (ID: B220101001, Batch: 2022-23)

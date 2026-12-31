@@ -8,7 +8,12 @@ import { API_BASE_URL } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth-token";
 import { useProducts } from "@/context/ProductContext";
 import ProductIcon from "@/components/ProductIcon";
-import { CATEGORIES, DIVISIONS, UNITS } from "@/lib/constants";
+import {
+  CATEGORIES,
+  DISTRICTS_BY_DIVISION,
+  DIVISIONS,
+  UNITS,
+} from "@/lib/constants";
 import {
   bnNumber as formatBnNumber,
   formatUpdatedAt,
@@ -19,6 +24,7 @@ import toast from "react-hot-toast";
 type MarketRow = {
   market: string;
   division: string;
+  district: string;
   min: string;
   max: string;
 };
@@ -26,6 +32,7 @@ type MarketRow = {
 type MarketData = {
   market: string;
   division: string;
+  district?: string;
   min: number;
   max: number;
 };
@@ -100,8 +107,8 @@ const SAMPLE_JSON = JSON.stringify(
       lastWeek: 74,
       lastMonth: 72,
       markets: [
-        { market: "কারওয়ান বাজার", division: "ঢাকা", min: 76, max: 80 },
-        { market: "রিয়াজউদ্দিন বাজার", division: "চট্টগ্রাম", min: 75, max: 79 },
+        { market: "কারওয়ান বাজার", division: "ঢাকা", district: "ঢাকা", min: 76, max: 80 },
+        { market: "ওয়ারলেস বাজার", division: "চট্টগ্রাম", district: "চাঁদপুর", min: 75, max: 79 },
       ],
     },
   ],
@@ -119,7 +126,7 @@ const createEmptyForm = (): FormState => ({
   yesterday: "",
   lastWeek: "",
   lastMonth: "",
-  markets: [{ market: "", division: "ঢাকা", min: "", max: "" }],
+  markets: [{ market: "", division: "ঢাকা", district: "ঢাকা", min: "", max: "" }],
 });
 
 const bnNumber = (value: number) => formatBnNumber(value, 2);
@@ -472,10 +479,11 @@ const AdminPanel = () => {
           ? product.markets.map((m) => ({
               market: m.market,
               division: m.division,
+              district: m.district || "",
               min: String(m.min),
               max: String(m.max),
             }))
-          : [{ market: "", division: "ঢাকা", min: "", max: "" }],
+          : [{ market: "", division: "ঢাকা", district: "ঢাকা", min: "", max: "" }],
     });
     setActiveTab("form");
   };
@@ -499,9 +507,14 @@ const AdminPanel = () => {
   ) => {
     setForm((prev) => ({
       ...prev,
-      markets: prev.markets.map((row, idx) =>
-        idx === index ? { ...row, [field]: value } : row
-      ),
+      markets: prev.markets.map((row, idx) => {
+        if (idx !== index) return row;
+        if (field === "division") {
+          const defaultDistrict = DISTRICTS_BY_DIVISION[value]?.[0] || "";
+          return { ...row, division: value, district: defaultDistrict };
+        }
+        return { ...row, [field]: value };
+      }),
     }));
   };
 
@@ -510,7 +523,7 @@ const AdminPanel = () => {
       ...prev,
       markets: [
         ...prev.markets,
-        { market: "", division: "ঢাকা", min: "", max: "" },
+        { market: "", division: "ঢাকা", district: "ঢাকা", min: "", max: "" },
       ],
     }));
   };
@@ -521,7 +534,7 @@ const AdminPanel = () => {
       markets:
         prev.markets.length > 1
           ? prev.markets.filter((_, idx) => idx !== index)
-          : [{ market: "", division: "ঢাকা", min: "", max: "" }],
+          : [{ market: "", division: "ঢাকা", district: "ঢাকা", min: "", max: "" }],
     }));
   };
 
@@ -555,6 +568,7 @@ const AdminPanel = () => {
       .map((m) => ({
         market: m.market.trim(),
         division: m.division,
+        district: m.district.trim(),
         min: Number(m.min) || 0,
         max: Number(m.max) || Number(m.min) || 0,
       }));
@@ -1336,64 +1350,83 @@ const AdminPanel = () => {
                   </button>
                 </div>
 
-                {form.markets.map((row, idx) => (
-                  <div
-                    key={idx}
-                    className="grid grid-cols-1 gap-2 rounded-xl border border-[#e2eae3] bg-white p-3 sm:grid-cols-12 sm:items-center"
-                  >
-                    <input
-                      type="text"
-                      value={row.market}
-                      onChange={(e) =>
-                        updateMarketRow(idx, "market", e.target.value)
-                      }
-                      placeholder="বাজারের নাম (যেমন: কারওয়ান বাজার)"
-                      className="rounded-lg border border-[#d6e2d8] bg-white px-3 py-2 text-xs text-[#1D271F] placeholder:text-gray-400 outline-none focus:border-[#058241] sm:col-span-4"
-                    />
-                    <select
-                      value={row.division}
-                      onChange={(e) =>
-                        updateMarketRow(idx, "division", e.target.value)
-                      }
-                      className="rounded-lg border border-[#d6e2d8] bg-white px-3 py-2 text-xs text-[#1D271F] outline-none focus:border-[#058241] sm:col-span-3"
+                {form.markets.map((row, idx) => {
+                  const districts = DISTRICTS_BY_DIVISION[row.division] || [];
+                  return (
+                    <div
+                      key={idx}
+                      className="grid grid-cols-1 gap-2 rounded-xl border border-[#e2eae3] bg-white p-3 sm:grid-cols-12 sm:items-center"
                     >
-                      {DIVISIONS.map((div) => (
-                        <option key={div} value={div}>
-                          {div}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      type="number"
-                      step="any"
-                      min="0"
-                      value={row.min}
-                      onChange={(e) =>
-                        updateMarketRow(idx, "min", e.target.value)
-                      }
-                      placeholder="সর্বনিম্ন"
-                      className="rounded-lg border border-[#d6e2d8] bg-white px-3 py-2 text-xs text-[#1D271F] placeholder:text-gray-400 outline-none focus:border-[#058241] sm:col-span-2"
-                    />
-                    <input
-                      type="number"
-                      step="any"
-                      min="0"
-                      value={row.max}
-                      onChange={(e) =>
-                        updateMarketRow(idx, "max", e.target.value)
-                      }
-                      placeholder="সর্বোচ্চ"
-                      className="rounded-lg border border-[#d6e2d8] bg-white px-3 py-2 text-xs text-[#1D271F] placeholder:text-gray-400 outline-none focus:border-[#058241] sm:col-span-2"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeMarketRow(idx)}
-                      className="rounded-lg bg-red-50 px-2 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 sm:col-span-1"
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
+                      <input
+                        type="text"
+                        value={row.market}
+                        onChange={(e) =>
+                          updateMarketRow(idx, "market", e.target.value)
+                        }
+                        placeholder="বাজারের নাম (যেমন: ওয়ারলেস বাজার)"
+                        className="rounded-lg border border-[#d6e2d8] bg-white px-3 py-2 text-xs text-[#1D271F] placeholder:text-gray-400 outline-none focus:border-[#058241] sm:col-span-3"
+                      />
+                      <select
+                        value={row.division}
+                        onChange={(e) =>
+                          updateMarketRow(idx, "division", e.target.value)
+                        }
+                        aria-label="বিভাগ"
+                        className="rounded-lg border border-[#d6e2d8] bg-white px-2.5 py-2 text-xs text-[#1D271F] outline-none focus:border-[#058241] sm:col-span-2"
+                      >
+                        {DIVISIONS.map((div) => (
+                          <option key={div} value={div}>
+                            {div}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={row.district}
+                        onChange={(e) =>
+                          updateMarketRow(idx, "district", e.target.value)
+                        }
+                        aria-label="জেলা"
+                        className="rounded-lg border border-[#d6e2d8] bg-white px-2.5 py-2 text-xs text-[#1D271F] outline-none focus:border-[#058241] sm:col-span-2"
+                      >
+                        <option value="">জেলা নির্বাচন</option>
+                        {districts.map((dist) => (
+                          <option key={dist} value={dist}>
+                            {dist}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        step="any"
+                        min="0"
+                        value={row.min}
+                        onChange={(e) =>
+                          updateMarketRow(idx, "min", e.target.value)
+                        }
+                        placeholder="সর্বনিম্ন"
+                        className="rounded-lg border border-[#d6e2d8] bg-white px-3 py-2 text-xs text-[#1D271F] placeholder:text-gray-400 outline-none focus:border-[#058241] sm:col-span-2"
+                      />
+                      <input
+                        type="number"
+                        step="any"
+                        min="0"
+                        value={row.max}
+                        onChange={(e) =>
+                          updateMarketRow(idx, "max", e.target.value)
+                        }
+                        placeholder="সর্বোচ্চ"
+                        className="rounded-lg border border-[#d6e2d8] bg-white px-3 py-2 text-xs text-[#1D271F] placeholder:text-gray-400 outline-none focus:border-[#058241] sm:col-span-2"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeMarketRow(idx)}
+                        className="rounded-lg bg-red-50 px-2 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 sm:col-span-1"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
 
               <div className="flex flex-wrap gap-3 pt-2">

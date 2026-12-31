@@ -17,6 +17,7 @@ type ProductDetailContentProps = {
 type Market = {
   market: string;
   division: string;
+  district?: string;
   min: number;
   max: number;
 };
@@ -689,6 +690,7 @@ const ProductDetailContent = ({ slug }: ProductDetailContentProps) => {
                 <thead className="bg-[#fbfdfb] text-[#778078]">
                   <tr>
                     <th className="px-3 py-3 font-bold">বাজার</th>
+                    <th className="px-3 py-3 font-bold">জেলা</th>
                     <th className="px-3 py-3 font-bold">বিভাগ</th>
                     <th className="px-3 py-3 text-right font-bold">
                       সর্বনিম্ন
@@ -703,7 +705,7 @@ const ProductDetailContent = ({ slug }: ProductDetailContentProps) => {
                 <tbody>
                   {markets.map((market, index) => (
                     <tr
-                      key={`${market.market}-${market.division}-${index}`}
+                      key={`${market.market}-${market.district || ""}-${market.division}-${index}`}
                       className={
                         index % 2 === 0
                           ? "border-t border-[#dce5dd] bg-[#f0f5f0]"
@@ -712,6 +714,10 @@ const ProductDetailContent = ({ slug }: ProductDetailContentProps) => {
                     >
                       <td className="px-3 py-2.5 font-medium text-[#1D271F]">
                         {market.market}
+                      </td>
+
+                      <td className="px-3 py-2.5 text-[#1D271F]">
+                        {market.district || "—"}
                       </td>
 
                       <td className="px-3 py-2.5 text-[#1D271F]">

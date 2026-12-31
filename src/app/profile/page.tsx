@@ -1,16 +1,44 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { API_BASE_URL } from "@/lib/api";
+import { getAuthToken } from "@/lib/auth-token";
+import { bnNumber, getUnit } from "@/lib/format";
+import ProductIcon from "@/components/ProductIcon";
 import UserAvatar from "@/components/UserAvatar";
 import toast from "react-hot-toast";
+
+type FavouriteItem = {
+  productSlug: string;
+  savedAt: string;
+  product: {
+    id: number;
+    slug: string;
+    nameBn: string;
+    categoryNameBn: string;
+    categoryIcon: string;
+    unit: string;
+    image?: string;
+    today: number;
+    change?: {
+      dir: "up" | "down" | "flat";
+      pct: number;
+    };
+  };
+};
 
 const ProfilePage = () => {
   const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
   const [name, setName] = useState("");
   const [updating, setUpdating] = useState(false);
+
+  const [favourites, setFavourites] = useState<FavouriteItem[]>([]);
+  const [loadingFavs, setLoadingFavs] = useState(true);
+  const [removingSlug, setRemovingSlug] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isPending && !session?.user) {
@@ -22,6 +50,56 @@ const ProfilePage = () => {
     }
   }, [session, isPending, router]);
 
+  const fetchFavourites = useCallback(async () => {
+    setLoadingFavs(true);
+    try {
+      const token = await getAuthToken();
+      const res = await fetch(`${API_BASE_URL}/api/favourites`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        setFavourites([]);
+        return;
+      }
+      const data = (await res.json()) as FavouriteItem[];
+      setFavourites(Array.isArray(data) ? data : []);
+    } catch {
+      setFavourites([]);
+    } finally {
+      setLoadingFavs(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isPending && session?.user) {
+      void fetchFavourites();
+    }
+  }, [isPending, session, fetchFavourites]);
+
+  const handleRemoveFavourite = async (slug: string, nameBn: string) => {
+    setRemovingSlug(slug);
+    try {
+      const token = await getAuthToken();
+      const res = await fetch(
+        `${API_BASE_URL}/api/favourites/${encodeURIComponent(slug)}`,
+        {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+      if (!res.ok) {
+        throw new Error("সংরক্ষিত পণ্য সরানো যায়নি।");
+      }
+      setFavourites((prev) => prev.filter((item) => item.productSlug !== slug));
+      toast.success(`"${nameBn}" সরানো হয়েছে।`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "সমস্যা হয়েছে!");
+    } finally {
+      setRemovingSlug(null);
+    }
+  };
+
   const handleLogout = async () => {
     try {
       const { error } = await authClient.signOut();
@@ -30,7 +108,7 @@ const ProfilePage = () => {
         return;
       }
       toast.success("সফলভাবে সাইন আউট হয়েছে!");
-      router.push("/signin?callbackUrl=/profile");
+      router.push("/signin");
       router.refresh();
     } catch {
       toast.error("সাইন আউট সম্পন্ন করা যায়নি!");
@@ -110,7 +188,7 @@ const ProfilePage = () => {
             আমার প্রোফাইল
           </h1>
           <p className="mt-1 text-xs text-[#6e7b71]">
-            আপনার অ্যাকাউন্টের তথ্য এখানে দেখুন।
+            আপনার অ্যাকাউন্টের তথ্য ও সংরক্ষিত পণ্য এখানে দেখুন।
           </p>
         </div>
 
@@ -143,6 +221,7 @@ const ProfilePage = () => {
           </button>
         </div>
 
+        {/* Edit Profile */}
         <div className="mt-5 rounded-3xl border border-[#e2ece3] bg-white p-6 shadow-sm sm:p-7">
           <h3 className="mb-4 text-base font-bold text-[#222e25]">তথ্য</h3>
 
@@ -177,6 +256,101 @@ const ProfilePage = () => {
               )}
             </button>
           </form>
+        </div>
+
+        {/* Favourites */}
+        <div className="mt-5 rounded-3xl border border-[#e2ece3] bg-white p-6 shadow-sm sm:p-7">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h3 className="text-base font-bold text-[#222e25]">
+              ♥ সংরক্ষিত পণ্য ({bnNumber(favourites.length)})
+            </h3>
+            <Link
+              href="/#সব-পণ্য"
+              className="text-xs font-semibold text-[#058241] hover:underline"
+            >
+              আরও পণ্য দেখুন →
+            </Link>
+          </div>
+
+          {loadingFavs ? (
+            <div className="space-y-2.5">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="h-16 animate-pulse rounded-2xl bg-[#f0f5f0]"
+                />
+              ))}
+            </div>
+          ) : favourites.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[#cfdcd1] bg-[#fbfdfb] px-4 py-8 text-center">
+              <p className="text-sm font-semibold text-[#1D271F]">
+                এখনো কোনো পণ্য সংরক্ষণ করেননি
+              </p>
+              <p className="mt-1 text-xs text-[#6e7b71]">
+                যেকোনো পণ্যের বিস্তারিত পাতা থেকে &quot;পছন্দে সংরক্ষণ করুন&quot; বাটনে ক্লিক করুন।
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {favourites.map(({ productSlug, product }) => {
+                const trend = product.change?.dir ?? "flat";
+                const pct = Math.abs(product.change?.pct ?? 0);
+
+                return (
+                  <div
+                    key={productSlug}
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-[#e2eae3] bg-[#fbfdfb] p-3"
+                  >
+                    <Link
+                      href={`/product/${product.slug}`}
+                      className="flex min-w-0 flex-1 items-center gap-3"
+                    >
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#f0f5f0] text-xl">
+                        <ProductIcon
+                          image={product.image}
+                          categoryIcon={product.categoryIcon}
+                          size={24}
+                          imgClassName="h-6 w-6 object-contain"
+                        />
+                      </div>
+
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-[#1D271F] hover:text-[#058241]">
+                          {product.nameBn}
+                        </p>
+                        <p className="text-xs text-[#5C695F]">
+                          ৳ {bnNumber(product.today)} / {getUnit(product.unit)} ·{" "}
+                          <span
+                            className={`font-semibold ${
+                              trend === "up"
+                                ? "text-[#D03739]"
+                                : trend === "down"
+                                  ? "text-[#1A9951]"
+                                  : "text-[#5C695F]"
+                            }`}
+                          >
+                            {trend === "up" ? "▲" : trend === "down" ? "▼" : "—"}{" "}
+                            {bnNumber(pct)}%
+                          </span>
+                        </p>
+                      </div>
+                    </Link>
+
+                    <button
+                      type="button"
+                      disabled={removingSlug === productSlug}
+                      onClick={() =>
+                        void handleRemoveFavourite(productSlug, product.nameBn)
+                      }
+                      className="shrink-0 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-60"
+                    >
+                      {removingSlug === productSlug ? "..." : "সরান"}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     </main>

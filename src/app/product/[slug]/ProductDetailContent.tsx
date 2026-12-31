@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { API_BASE_URL } from "@/lib/api";
+import { getAuthToken } from "@/lib/auth-token";
 import ProductIcon from "@/components/ProductIcon";
 import PriceHistoryChart, {
   type PriceHistoryPoint,
@@ -67,6 +68,8 @@ const ProductDetailContent = ({ slug }: ProductDetailContentProps) => {
   const { data: session, isPending: authPending } = authClient.useSession();
   const [details, setDetails] = useState<ProductDetails | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isSaved, setIsSaved] = useState(false);
+  const [favBusy, setFavBusy] = useState(false);
 
   useEffect(() => {
     if (!authPending && !session?.user) {
@@ -128,6 +131,74 @@ const ProductDetailContent = ({ slug }: ProductDetailContentProps) => {
       isMounted = false;
     };
   }, [currentSlug, authPending, session]);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadFavouriteState = async () => {
+      if (!details?.slug || !session?.user) return;
+      try {
+        const token = await getAuthToken();
+        const res = await fetch(`${API_BASE_URL}/api/favourites`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const list = (await res.json()) as Array<{ productSlug: string }>;
+        if (active && Array.isArray(list)) {
+          setIsSaved(list.some((item) => item.productSlug === details.slug));
+        }
+      } catch {
+        // Non-fatal: keep default button state
+      }
+    };
+
+    void loadFavouriteState();
+
+    return () => {
+      active = false;
+    };
+  }, [details?.slug, session?.user]);
+
+  const handleToggleFavourite = async () => {
+    if (!details?.slug || favBusy) return;
+    setFavBusy(true);
+    try {
+      const token = await getAuthToken();
+      if (isSaved) {
+        const res = await fetch(
+          `${API_BASE_URL}/api/favourites/${encodeURIComponent(details.slug)}`,
+          {
+            method: "DELETE",
+            headers: { Authorization: `Bearer ${token}` },
+          }
+        );
+        if (!res.ok) {
+          throw new Error("সংরক্ষিত তালিকা থেকে সরানো যায়নি।");
+        }
+        setIsSaved(false);
+        toast.success("সংরক্ষিত তালিকা থেকে সরানো হয়েছে।");
+      } else {
+        const res = await fetch(`${API_BASE_URL}/api/favourites`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ productSlug: details.slug }),
+        });
+        if (!res.ok) {
+          throw new Error("সংরক্ষণ করা যায়নি।");
+        }
+        setIsSaved(true);
+        toast.success("পণ্যটি সংরক্ষিত তালিকায় যোগ হয়েছে!");
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "সমস্যা হয়েছে!");
+    } finally {
+      setFavBusy(false);
+    }
+  };
 
   const markets = useMemo(() => details?.markets ?? [], [details?.markets]);
 
@@ -245,6 +316,24 @@ const ProductDetailContent = ({ slug }: ProductDetailContentProps) => {
                   সর্বশেষ আপডেট: {formatUpdatedAt(details.updatedAt)}
                 </p>
               )}
+
+              <button
+                type="button"
+                disabled={favBusy}
+                onClick={() => void handleToggleFavourite()}
+                className={`mt-2.5 inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition disabled:opacity-60 ${
+                  isSaved
+                    ? "border-[#e7807d] bg-[#fdf0ef] text-[#D03739] hover:bg-[#fbe3e1]"
+                    : "border-[#d6e2d8] bg-white text-[#1D271F] hover:border-[#058241] hover:text-[#058241]"
+                }`}
+              >
+                <span aria-hidden="true">{isSaved ? "♥" : "♡"}</span>
+                {favBusy
+                  ? "অপেক্ষা করুন..."
+                  : isSaved
+                    ? "সংরক্ষিত"
+                    : "পছন্দে সংরক্ষণ করুন"}
+              </button>
             </div>
           </div>
 

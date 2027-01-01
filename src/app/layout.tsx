@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Hind_Siliguri } from "next/font/google";
+import { Noto_Sans_Bengali } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import PriceTicker from "@/components/PriceTicker";
@@ -7,8 +7,8 @@ import Footer from "@/components/Footer";
 import { ProductProvider } from "@/context/ProductContext";
 import AuthToast from "@/components/AuthToast";
 
-const hindSiliguri = Hind_Siliguri({
-  subsets: ["latin", "bengali"],
+const notoSansBengali = Noto_Sans_Bengali({
+  subsets: ["bengali", "latin"],
   weight: ["300", "400", "500", "600", "700"],
   display: "swap",
 });
@@ -24,7 +24,7 @@ export default function RootLayout({
   return (
     <html
       lang="bn"
-      className={`${hindSiliguri.className} h-full antialiased`}
+      className={`${notoSansBengali.className} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <ProductProvider>
